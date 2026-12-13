@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Azure HUB</title>
+  <meta name="theme-color" content="#040A20" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#040A20',
+            panel: '#0E2D72',
+            primary: '#0358C8',
+            accent: '#3697D6',
+            ink: '#D4DFE7'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    html, body { height: 100%; }
+  </style>
+</head>
+<body class="bg-bg text-ink min-h-full font-sans">
+  <main class="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
+    <header class="mb-6 flex items-center gap-3">
+      <img src="icon-192.png" alt="" class="h-10 w-10 rounded-full" />
+      <h1 class="text-2xl font-bold tracking-tight">Azure HUB</h1>
+    </header>
+
+    <section id="share-panel" class="hidden mb-6 rounded-2xl bg-panel/60 border border-accent/40 p-5 flex flex-col gap-3">
+      <div class="flex items-center justify-between gap-2">
+        <h2 class="text-lg font-semibold">Recebido para enviar</h2>
+        <button id="btn-share-clear" class="text-xs text-ink/70 hover:text-ink">Descartar</button>
+      </div>
+      <ul id="share-list" class="flex flex-col gap-2"></ul>
+    </section>
+    <section id="onboarding" class="hidden grid gap-6 md:grid-cols-2">
+      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
+        <h2 class="text-lg font-semibold">Criar sala</h2>
+        <p class="text-sm text-ink/70">Use este aparelho como primeiro da sala e gere o PIN de pareamento.</p>
+        <input id="device-name" class="rounded-lg bg-bg border border-accent/30 px-3 py-2" placeholder="Nome deste aparelho" maxlength="60" />
+        <select id="device-kind" class="rounded-lg bg-bg border border-accent/30 px-3 py-2">
+          <option value="smartphone">Smartphone</option>
+          <option value="tablet">Tablet</option>
+        </select>
+        <button id="btn-create" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Criar sala</button>
+        <div id="pin-area" class="hidden rounded-lg border border-accent/40 p-4 text-center">
+          <p class="text-xs uppercase tracking-wide text-accent">PIN de pareamento (válido 10 min)</p>
+          <p id="pin-box" class="mt-2 text-3xl font-mono tracking-[0.3em]"></p>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
+        <h2 class="text-lg font-semibold">Entrar com PIN</h2>
+        <p class="text-sm text-ink/70">Digite o PIN gerado no outro aparelho.</p>
+        <input id="pin-input" inputmode="numeric" maxlength="6" class="rounded-lg bg-bg border border-accent/30 px-3 py-2 font-mono tracking-widest" placeholder="000000" />
+        <button id="btn-pair" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Parear</button>
+      </div>
+      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
+        <h2 class="text-lg font-semibold">Arquivos</h2>
+        <div class="flex flex-col gap-2 sm:flex-row">
+          <input id="file-input" type="file" class="flex-1 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-ink" />
+          <button id="btn-upload" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Enviar arquivo</button>
+        </div>
+        <div id="upload-progress" class="hidden h-2 w-full overflow-hidden rounded bg-bg"><div id="upload-bar" class="h-2 w-0 bg-accent transition-all"></div></div>
+        <div class="flex flex-col gap-2 rounded-lg border border-accent/20 p-3">
+          <div class="flex items-center justify-between gap-2">
+            <p id="direct-state" class="text-sm text-ink/80">Conexão direta não iniciada</p>
+            <button id="btn-direct" class="rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Conectar direto</button>
+          </div>
+          <p id="direct-progress-label" class="text-xs text-accent/80"></p>
+        </div>
+        <ul id="incoming-list" class="flex flex-col gap-2"></ul>
+        <h3 class="text-sm font-semibold text-accent">Recebidos direto</h3>
+        <ul id="received-list" class="flex flex-col gap-2"><li class="text-sm text-ink/60">Nenhum arquivo recebido direto.</li></ul>
+        <p class="text-xs text-ink/50">Limite de 50 MB pelo relay. Arquivos não baixados expiram em 24 h.</p>
+      </div>
+    </section>
+
+    <section id="dashboard" class="hidden grid gap-6">
+      <div id="cards" class="grid gap-4 md:grid-cols-2"></div>
+
+      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
+        <h2 class="text-lg font-semibold">Área de transferência</h2>
+        <div class="flex gap-2">
+          <textarea id="clip-input" rows="2" maxlength="10000" class="flex-1 rounded-lg bg-bg border border-accent/30 px-3 py-2" placeholder="Texto ou link para enviar ao outro aparelho"></textarea>
+          <button id="btn-send" class="self-end rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Enviar</button>
+        </div>
+        <ul id="clip-list" class="flex flex-col gap-2"></ul>
+        <p class="text-xs text-ink/50">Histórico de 7 dias. Itens mais antigos são removidos automaticamente.</p>
+      </div>
+    </section>
+
+    <div id="notify-row" class="mt-6 flex items-center justify-between gap-3">
+      <p class="text-xs text-ink/50">Receba aviso quando o outro aparelho enviar algo, mesmo com o app fechado.</p>
+      <button id="btn-notify" class="shrink-0 rounded-lg border border-accent/40 px-3 py-2 text-xs font-semibold hover:bg-panel">Ativar notificações</button>
+    </div>
+    <p id="status" class="mt-4 text-sm text-accent"></p>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
