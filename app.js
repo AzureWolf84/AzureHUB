@@ -1,6 +1,6 @@
 import {
   ensureSession, getMyDevice, listRoomDevices, createRoom, createPairingPin, redeemPairingPin,
-  setMyPresence, addClipboardItem, listClipboard, supabase
+  setMyPresence, addClipboardItem, listClipboard, supabase, resetRoom
 } from './supabase-client.js';
 import { isStale, startPresence } from './presence.js';
 import { sendFile, listIncoming, downloadIncoming, formatBytes, MAX_RELAY_BYTES } from './transfers.js';
@@ -324,6 +324,37 @@ $('#btn-notify').addEventListener('click', async () => {
 });
 
 if (!pushSupported()) { const b = document.getElementById('btn-notify'); if (b) b.disabled = true; }
+
+let pinCountdown = null;
+
+$('#btn-pin').addEventListener('click', async () => {
+  try {
+    const pin = await createPairingPin();
+    $('#pin-live-box').textContent = String(pin).replace(/(\d{3})(\d{3})/, '$1 $2');
+    $('#pin-live').classList.remove('hidden');
+    let left = 600;
+    if (pinCountdown) clearInterval(pinCountdown);
+    const tick = () => {
+      const m = String(Math.floor(left / 60)).padStart(2, '0');
+      const sec = String(left % 60).padStart(2, '0');
+      $('#pin-timer').textContent = `${m}:${sec}`;
+      if (left <= 0) { clearInterval(pinCountdown); $('#pin-live').classList.add('hidden'); }
+      left -= 1;
+    };
+    tick();
+    pinCountdown = setInterval(tick, 1000);
+    $('#status').textContent = 'PIN gerado. Válido por 10 minutos.';
+  } catch (err) { $('#status').textContent = 'Erro ao gerar PIN: ' + err.message; }
+});
+
+$('#btn-reset').addEventListener('click', async () => {
+  const ok = window.confirm('Refazer a sala apaga o pareamento e o histórico (área de transferência e arquivos) nos dois aparelhos. Continuar?');
+  if (!ok) return;
+  try {
+    await resetRoom();
+    location.reload();
+  } catch (err) { $('#status').textContent = 'Erro ao refazer a sala: ' + err.message; }
+});
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js');

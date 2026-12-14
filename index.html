@@ -146,6 +146,10 @@
     .share-panel { border-color: rgba(54,151,214,.7); box-shadow: 0 0 26px rgba(54,151,214,.25); }
     .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
     .head-row h2 { margin: 0; }
+    .room-panel { margin-bottom: 14px; }
+    .room-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pin-live { margin-top: 14px; padding: 14px; border: 1px solid rgba(54,151,214,.5); text-align: center; }
+    .pin-code { font-size: 36px; letter-spacing: .3em; color: #fff; margin: 8px 0; text-shadow: 0 0 14px rgba(54,151,214,.8); }
   </style>
 </head>
 <body>
@@ -197,6 +201,19 @@
 
     <section id="dashboard" class="hidden">
       <div id="cards" class="cards"></div>
+
+      <div class="panel room-panel">
+        <h2>Sala</h2>
+        <div class="room-row">
+          <button id="btn-pin" class="btn btn-s">Gerar PIN para outro aparelho</button>
+          <button id="btn-reset" class="btn btn-s btn-ghost">Refazer sala</button>
+        </div>
+        <div id="pin-live" class="pin-live hidden">
+          <div class="k">PIN válido por <span id="pin-timer">10:00</span></div>
+          <div id="pin-live-box" class="pin-code mono"></div>
+          <p class="meta">No outro aparelho: abra o app, toque em "Entrar com PIN" e digite estes 6 dígitos.</p>
+        </div>
+      </div>
 
       <div class="grid2">
         <div class="panel">

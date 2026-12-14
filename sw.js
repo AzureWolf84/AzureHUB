@@ -1,4 +1,4 @@
-const CACHE = 'azure-hub-v8';
+const CACHE = 'azure-hub-v9';
 const INBOX = 'azure-hub-share-inbox';
 const SHELL = [
   './index.html',

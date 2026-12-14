@@ -75,3 +75,8 @@ export async function listClipboard(roomId) {
   if (error) throw error;
   return data;
 }
+
+export async function resetRoom() {
+  const { error } = await supabase.rpc('reset_my_room');
+  if (error) throw error;
+}
