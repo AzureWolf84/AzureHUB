@@ -150,6 +150,9 @@
     .room-row { display: flex; gap: 10px; flex-wrap: wrap; }
     .pin-live { margin-top: 14px; padding: 14px; border: 1px solid rgba(54,151,214,.5); text-align: center; }
     .pin-code { font-size: 36px; letter-spacing: .3em; color: #fff; margin: 8px 0; text-shadow: 0 0 14px rgba(54,151,214,.8); }
+    .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+    .you { font: 10px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ok, #34d399); border: 1px solid rgba(52,211,153,.5); padding: 3px 6px; margin-left: 8px; vertical-align: middle; }
+    .rename-btn { margin-top: 12px; width: 100%; }
   </style>
 </head>
 <body>
@@ -219,10 +222,15 @@
         <div class="panel">
           <h2>Arquivos</h2>
           <div class="stack">
-            <input id="file-input" type="file" />
-            <button id="btn-upload" class="btn btn-block">Enviar arquivo</button>
-            <div id="upload-progress" class="progress hidden"><div id="upload-bar"></div></div>
+            <input id="file-input" type="file" multiple />
+            <button id="btn-upload" class="btn btn-block">Adicionar à fila e enviar</button>
           </div>
+
+          <div class="queue-head">
+            <p id="queue-summary" class="meta"></p>
+            <button id="btn-queue-clear" class="btn-link">Limpar concluídos</button>
+          </div>
+          <ul id="queue-list" class="stack"><li class="empty">Fila vazia.</li></ul>
 
           <div class="direct">
             <p id="direct-state">Conexão direta não iniciada</p>

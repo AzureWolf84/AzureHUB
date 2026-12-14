@@ -1,10 +1,11 @@
 import {
   ensureSession, getMyDevice, listRoomDevices, createRoom, createPairingPin, redeemPairingPin,
-  setMyPresence, addClipboardItem, listClipboard, supabase, resetRoom
+  setMyPresence, addClipboardItem, listClipboard, supabase, resetRoom, renameMyDevice
 } from './supabase-client.js';
 import { isStale, startPresence } from './presence.js';
 import { sendFile, listIncoming, downloadIncoming, formatBytes, MAX_RELAY_BYTES } from './transfers.js';
 import { DirectLink } from './p2p.js';
+import { SendQueue } from './queue.js';
 import { enablePush, notifyDevice, pushSupported } from './push.js';
 import { readSharedInbox, clearSharedInbox } from './share.js';
 
@@ -21,6 +22,7 @@ function effectiveStatus(d) {
 }
 
 function card(d) {
+  const isMe = !!state.device && d.id === state.device.id;
   const st = effectiveStatus(d);
   const dot = st === 'online' ? 'on' : st === 'background' ? 'bg' : 'off';
   const label = st === 'online' ? 'Online' : st === 'background' ? 'Segundo plano' : 'Offline';
@@ -29,7 +31,7 @@ function card(d) {
   return `
     <article class="dev-card">
       <header class="dev-head">
-        <h2 class="dev-name">${escapeHtml(d.name)}</h2>
+        <h2 class="dev-name">${escapeHtml(d.name)}${isMe ? ' <span class="you">você</span>' : ''}</h2>
         <span class="dev-kind">${d.kind === 'tablet' ? 'Tablet' : 'Smartphone'}</span>
       </header>
       <p class="dev-status"><span class="dot ${dot}"></span>${label}</p>
@@ -37,6 +39,7 @@ function card(d) {
         <div><dt class="k">Bateria</dt><dd>${battery}</dd></div>
         <div><dt class="k">Rede</dt><dd>${escapeHtml(net)}</dd></div>
       </dl>
+      ${isMe ? '<button data-rename="1" class="btn btn-s btn-ghost rename-btn">Renomear este aparelho</button>' : ''}
     </article>`;
 }
 
@@ -171,6 +174,8 @@ function setupDirectLink() {
     myDeviceId: state.device.id,
     onState: (s) => { $('#direct-state').textContent = directLabel(s); },
     onProgress: (dir, name, p) => { $('#direct-progress-label').textContent = `${dir === 'recv' ? 'Recebendo' : 'Enviando'} ${name}: ${Math.round(p * 100)}%`; },
+    onDone: (name, size) => { $('#status').textContent = `Recebido e salvo: ${name} (${formatBytes(size)})`; },
+    onError: (msg) => { $('#status').textContent = msg; },
     onFile: (blob, name) => {
       const id = crypto.randomUUID();
       state.received.set(id, { blob, name });
@@ -255,29 +260,55 @@ $('#clip-list').addEventListener('click', async (e) => {
   } catch (err) { $('#status').textContent = 'Não foi possível copiar: ' + err.message; }
 });
 
-$('#btn-upload').addEventListener('click', async () => {
-  const file = $('#file-input').files[0];
-  if (!file) { $('#status').textContent = 'Escolha um arquivo.'; return; }
-  const devices = [...state.devicesById.values()].filter((d) => d.id !== state.device.id);
-  if (devices.length === 0) { $('#status').textContent = 'Nenhum outro aparelho na sala.'; return; }
-  const target = devices[0];
-  const bar = $('#upload-bar');
-  $('#upload-progress').classList.remove('hidden');
-  bar.style.width = '0%';
-  try {
-    if (state.link && state.link.isOpen()) {
-      await state.link.sendFile(file, (p) => { bar.style.width = Math.round(p * 100) + '%'; });
-      $('#status').textContent = 'Arquivo enviado direto para ' + target.name + '.';
-    } else {
-      if (file.size > MAX_RELAY_BYTES) throw new Error('Arquivo acima de 50 MB exige conexão direta ativa. Toque em "Conectar direto".');
-      await sendFile(file, state.roomId, target.id, (p) => { bar.style.width = Math.round(p * 100) + '%'; });
-      notifyDevice(target.id);
-      $('#status').textContent = 'Arquivo enviado pelo relay para ' + target.name + '.';
-    }
-    $('#file-input').value = '';
-  } catch (err) { $('#status').textContent = err.message; }
-  finally { setTimeout(() => $('#upload-progress').classList.add('hidden'), 1500); }
+const queue = new SendQueue({
+  getLink: () => state.link,
+  getRoomId: () => state.roomId,
+  getTargetId: () => {
+    const peer = [...state.devicesById.values()].find((d) => d.id !== state.device?.id);
+    return peer ? peer.id : null;
+  },
+  onChange: () => renderQueue(),
+  onNotify: (id) => notifyDevice(id)
 });
+
+function renderQueue() {
+  const items = queue.items;
+  $('#queue-list').innerHTML = items.length ? items.map((it) => {
+    const pct = Math.round(it.progress * 100);
+    const meta = [formatBytes(it.file.size), it.status, it.path, it.error].filter(Boolean).join(' · ');
+    const bar = it.status === 'enviando'
+      ? `<div class="progress"><div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--pri),var(--acc));box-shadow:0 0 10px var(--acc)"></div></div>`
+      : '';
+    const cancel = (it.status === 'enviando' || it.status === 'aguardando')
+      ? `<button data-qcancel="${it.id}" class="btn btn-s btn-ghost">Cancelar</button>` : '';
+    const retry = (it.status === 'erro' || it.status === 'cancelado')
+      ? `<button data-qretry="${it.id}" class="btn btn-s">Tentar de novo</button>` : '';
+    return `<li class="item"><div class="item-body">
+      <p class="txt">${escapeHtml(it.file.name)}</p>
+      <p class="meta">${escapeHtml(meta)}</p>${bar}
+    </div><div class="acts">${cancel}${retry}</div></li>`;
+  }).join('') : '<li class="empty">Fila vazia.</li>';
+  const total = queue.totalBytes();
+  $('#queue-summary').textContent = items.length
+    ? `${queue.doneCount()}/${items.length} concluídos · ${formatBytes(total)} na fila` : '';
+}
+
+$('#btn-upload').addEventListener('click', () => {
+  const files = [...$('#file-input').files];
+  if (!files.length) { $('#status').textContent = 'Escolha um ou mais arquivos.'; return; }
+  queue.add(files);
+  $('#file-input').value = '';
+  $('#status').textContent = `${files.length} arquivo(s) adicionados à fila.`;
+});
+
+$('#queue-list').addEventListener('click', (e) => {
+  const c = e.target.closest('[data-qcancel]');
+  if (c) { queue.cancel(Number(c.dataset.qcancel)); return; }
+  const r = e.target.closest('[data-qretry]');
+  if (r) queue.retry(Number(r.dataset.qretry));
+});
+
+$('#btn-queue-clear').addEventListener('click', () => queue.clearDone());
 
 $('#incoming-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-download]');
@@ -326,6 +357,22 @@ $('#btn-notify').addEventListener('click', async () => {
 if (!pushSupported()) { const b = document.getElementById('btn-notify'); if (b) b.disabled = true; }
 
 let pinCountdown = null;
+
+$('#cards').addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-rename]');
+  if (!btn || !state.device) return;
+  const current = state.devicesById.get(state.device.id)?.name || '';
+  const next = window.prompt('Novo nome deste aparelho (até 60 caracteres):', current);
+  if (next === null) return;
+  const clean = next.trim();
+  if (!clean) { $('#status').textContent = 'O nome não pode ficar vazio.'; return; }
+  try {
+    await renameMyDevice(clean);
+    state.device.name = clean;
+    await refreshCards();
+    $('#status').textContent = `Aparelho renomeado para "${clean}".`;
+  } catch (err) { $('#status').textContent = 'Erro ao renomear: ' + err.message; }
+});
 
 $('#btn-pin').addEventListener('click', async () => {
   try {

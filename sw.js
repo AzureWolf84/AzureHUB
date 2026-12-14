@@ -1,4 +1,4 @@
-const CACHE = 'azure-hub-v9';
+const CACHE = 'azure-hub-v12';
 const INBOX = 'azure-hub-share-inbox';
 const SHELL = [
   './index.html',
@@ -26,8 +26,63 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+
+const DL = new Map();
+
+function downloadResponse(id, st) {
+  const body = new ReadableStream({
+    start(controller) { st.controller = controller; },
+    pull() {
+      return new Promise((resolve) => {
+        st.pendingResolve = resolve;
+        st.port.postMessage({ type: 'pull' });
+      });
+    },
+    cancel() {
+      try { st.port.postMessage({ type: 'cancel' }); } catch (_) {}
+      DL.delete(id);
+    }
+  }, { highWaterMark: 8 });
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(st.size),
+      'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(st.name),
+      'Cache-Control': 'no-store'
+    }
+  });
+}
+
+self.addEventListener('message', (event) => {
+  const d = event.data || {};
+  if (d.type !== 'open' || !event.ports || !event.ports[0]) return;
+  const port = event.ports[0];
+  const st = { port, name: d.name, size: d.size, controller: null, pendingResolve: null };
+  DL.set(d.id, st);
+  port.onmessage = (e) => {
+    const m = e.data || {};
+    if (m.type === 'chunk') {
+      try { if (st.controller) st.controller.enqueue(new Uint8Array(m.buf)); } catch (_) {}
+      if (st.pendingResolve) { const r = st.pendingResolve; st.pendingResolve = null; r(); }
+    } else if (m.type === 'end') {
+      if (st.pendingResolve) { const r = st.pendingResolve; st.pendingResolve = null; r(); }
+      try { if (st.controller) st.controller.close(); } catch (_) {}
+      DL.delete(d.id);
+    } else if (m.type === 'abort') {
+      try { if (st.controller) st.controller.error(new Error('abort')); } catch (_) {}
+      DL.delete(d.id);
+    }
+  };
+});
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  const dlm = url.pathname.match(/\/dl\/([0-9a-f-]{36})$/);
+  if (event.request.method === 'GET' && dlm && url.origin === self.location.origin) {
+    const st = DL.get(dlm[1]);
+    event.respondWith(st ? downloadResponse(dlm[1], st) : new Response('not found', { status: 404 }));
+    return;
+  }
   if (event.request.method === 'POST' && url.pathname.endsWith('/share-target')) {
     event.respondWith(handleShareTarget(event.request));
     return;

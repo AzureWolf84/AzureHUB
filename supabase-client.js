@@ -80,3 +80,8 @@ export async function resetRoom() {
   const { error } = await supabase.rpc('reset_my_room');
   if (error) throw error;
 }
+
+export async function renameMyDevice(name) {
+  const { error } = await supabase.rpc('rename_my_device', { p_name: name });
+  if (error) throw error;
+}
