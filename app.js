@@ -22,20 +22,20 @@ function effectiveStatus(d) {
 
 function card(d) {
   const st = effectiveStatus(d);
-  const dot = st === 'online' ? 'bg-emerald-400' : st === 'background' ? 'bg-amber-400' : 'bg-slate-500';
+  const dot = st === 'online' ? 'on' : st === 'background' ? 'bg' : 'off';
   const label = st === 'online' ? 'Online' : st === 'background' ? 'Segundo plano' : 'Offline';
   const battery = d.battery_level != null ? `${d.battery_level}%` : '—';
   const net = d.network_type || '—';
   return `
-    <article class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-3">
-      <header class="flex items-center justify-between">
-        <h2 class="text-lg font-semibold text-ink">${escapeHtml(d.name)}</h2>
-        <span class="text-xs uppercase tracking-wide text-accent">${d.kind === 'tablet' ? 'Tablet' : 'Smartphone'}</span>
+    <article class="dev-card">
+      <header class="dev-head">
+        <h2 class="dev-name">${escapeHtml(d.name)}</h2>
+        <span class="dev-kind">${d.kind === 'tablet' ? 'Tablet' : 'Smartphone'}</span>
       </header>
-      <p class="flex items-center gap-2 text-sm text-ink/80"><span class="inline-block h-2.5 w-2.5 rounded-full ${dot}"></span>${label}</p>
-      <dl class="grid grid-cols-2 gap-2 text-sm text-ink/70">
-        <div><dt class="text-xs text-accent/80">Bateria</dt><dd>${battery}</dd></div>
-        <div><dt class="text-xs text-accent/80">Rede</dt><dd>${escapeHtml(net)}</dd></div>
+      <p class="dev-status"><span class="dot ${dot}"></span>${label}</p>
+      <dl class="dev-stats">
+        <div><dt class="k">Bateria</dt><dd>${battery}</dd></div>
+        <div><dt class="k">Rede</dt><dd>${escapeHtml(net)}</dd></div>
       </dl>
     </article>`;
 }
@@ -52,14 +52,14 @@ function clipItem(it) {
   const who = it.from_device === state.device?.id ? 'Você' : (from?.name ?? 'Outro aparelho');
   const when = new Date(it.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   return `
-    <li class="flex items-start justify-between gap-3 rounded-lg bg-bg/60 border border-accent/15 p-3">
-      <div class="min-w-0">
-        <p class="text-xs text-accent/80">${escapeHtml(who)} · ${when}</p>
-        <p class="break-words text-sm text-ink">${it.kind === 'link' ? `<a class="underline" href="${escapeHtml(it.content)}" target="_blank" rel="noopener">${escapeHtml(it.content)}</a>` : escapeHtml(it.content)}</p>
+    <li class="item">
+      <div class="item-body">
+        <p class="meta">${escapeHtml(who)} · ${when}</p>
+        <p class="txt">${it.kind === 'link' ? `<a href="${escapeHtml(it.content)}" target="_blank" rel="noopener">${escapeHtml(it.content)}</a>` : escapeHtml(it.content)}</p>
       </div>
-      <div class="flex shrink-0 flex-col gap-1">
-        <button data-copy="${escapeHtml(it.content)}" class="rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Copiar</button>
-        ${it.kind === 'link' ? `<button data-openpeer="${escapeHtml(it.content)}" class="rounded-md border border-accent/40 px-3 py-1 text-xs hover:bg-panel">Abrir no outro</button>` : ''}
+      <div class="acts">
+        <button data-copy="${escapeHtml(it.content)}" class="btn btn-s">Copiar</button>
+        ${it.kind === 'link' ? `<button data-openpeer="${escapeHtml(it.content)}" class="btn btn-s btn-ghost">Abrir no outro</button>` : ''}
       </div>
     </li>`;
 }
@@ -67,7 +67,7 @@ function clipItem(it) {
 async function refreshClipboard() {
   if (!state.roomId) return;
   const items = await listClipboard(state.roomId);
-  $('#clip-list').innerHTML = items.length ? items.map(clipItem).join('') : '<li class="text-sm text-ink/60">Nenhum item nos últimos 7 dias.</li>';
+  $('#clip-list').innerHTML = items.length ? items.map(clipItem).join('') : '<li class="empty">Nenhum item nos últimos 7 dias.</li>';
 }
 
 function showOnboarding() {
@@ -85,11 +85,11 @@ async function refreshIncoming() {
   const items = await listIncoming(state.device.id);
   $('#incoming-list').innerHTML = items.length ? items.map((t) => {
     const from = state.devicesById.get(t.from_device)?.name ?? 'Outro aparelho';
-    return `<li class="flex items-center justify-between gap-3 rounded-lg bg-bg/60 border border-accent/15 p-3">
-      <div class="min-w-0"><p class="truncate text-sm">${escapeHtml(t.file_name)}</p>
-      <p class="text-xs text-accent/80">${escapeHtml(from)} · ${formatBytes(t.size_bytes)}</p></div>
-      <button data-download="${t.id}" class="shrink-0 rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Baixar</button></li>`;
-  }).join('') : '<li class="text-sm text-ink/60">Nenhum arquivo pendente.</li>';
+    return `<li class="item">
+      <div class="item-body"><p class="txt">${escapeHtml(t.file_name)}</p>
+      <p class="meta">${escapeHtml(from)} · ${formatBytes(t.size_bytes)}</p></div>
+      <button data-download="${t.id}" class="btn btn-s">Baixar</button></li>`;
+  }).join('') : '<li class="empty">Nenhum arquivo pendente.</li>';
   state.incoming = new Map(items.map((t) => [t.id, t]));
 }
 
@@ -114,9 +114,9 @@ async function loadSharedPanel() {
   for (const f of inbox.files) parts.push({ kind: 'file', label: f.name, value: f });
   state.sharePending = { parts, inbox };
   $('#share-list').innerHTML = parts.map((p, i) =>
-    `<li class="flex items-center justify-between gap-3 rounded-lg bg-bg/60 border border-accent/15 p-3">
-      <p class="truncate text-sm min-w-0">${escapeHtml(p.label)}</p>
-      <button data-sendshare="${i}" class="shrink-0 rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Enviar</button></li>`).join('');
+    `<li class="item">
+      <p class="txt">${escapeHtml(p.label)}</p>
+      <button data-sendshare="${i}" class="btn btn-s">Enviar</button></li>`).join('');
   $('#share-panel').classList.remove('hidden');
 }
 
@@ -187,10 +187,10 @@ function directLabel(s) {
 function refreshReceived() {
   const items = [...state.received.entries()];
   $('#received-list').innerHTML = items.length ? items.map(([id, r]) =>
-    `<li class="flex items-center justify-between gap-3 rounded-lg bg-bg/60 border border-accent/15 p-3">
-      <p class="truncate text-sm min-w-0">${escapeHtml(r.name)}</p>
-      <button data-save="${id}" class="shrink-0 rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Salvar</button></li>`).join('')
-    : '<li class="text-sm text-ink/60">Nenhum arquivo recebido direto.</li>';
+    `<li class="item">
+      <p class="txt">${escapeHtml(r.name)}</p>
+      <button data-save="${id}" class="btn btn-s">Salvar</button></li>`).join('')
+    : '<li class="empty">Nenhum arquivo recebido direto.</li>';
 }
 
 async function boot() {

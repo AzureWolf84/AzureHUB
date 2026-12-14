@@ -8,105 +8,237 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
-  <script>
-    window.tailwind = window.tailwind || {};
-    window.tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            bg: '#040A20',
-            panel: '#0E2D72',
-            primary: '#0358C8',
-            accent: '#3697D6',
-            ink: '#D4DFE7'
-          }
-        }
-      }
-    };
-  </script>
-  <script src="https://cdn.tailwindcss.com/3.4.17" defer></script>
   <style>
-    :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-    html, body { height: 100%; }
+    :root {
+      --bg: #040A20; --bg2: #02061A; --panel: #0E2D72;
+      --pri: #0358C8; --pri2: #0A6CFF; --acc: #3697D6; --ink: #D4DFE7;
+      --on: #34d399; --warn: #fbbf24; --off: #64748b;
+      --cut: 14px; --cut-s: 8px;
+      box-sizing: border-box;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { min-height: 100%; }
+    body {
+      margin: 0; color: var(--ink); background: var(--bg);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background:
+        radial-gradient(900px 480px at 50% -12%, rgba(3,88,200,.38), transparent 62%),
+        linear-gradient(rgba(54,151,214,.07) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(54,151,214,.07) 1px, transparent 1px);
+      background-size: auto, 28px 28px, 28px 28px;
+    }
+    .wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 18px 16px 36px; }
+    .hidden { display: none !important; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+    /* cabeçalho */
+    .top { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+    .logo {
+      width: 60px; height: 60px; border-radius: 50%; flex: none;
+      box-shadow: 0 0 0 2px var(--acc), 0 0 26px rgba(54,151,214,.65);
+    }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: .34em; font-weight: 800; }
+    .brand .sub { margin-top: 4px; font: 11px/1.2 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); letter-spacing: .16em; text-transform: uppercase; }
+
+    /* painéis com cantos chanfrados */
+    .panel {
+      position: relative; padding: 18px;
+      background: linear-gradient(160deg, rgba(14,45,114,.55), rgba(4,10,32,.88));
+      border: 1px solid rgba(54,151,214,.3);
+      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    }
+    .panel h2 {
+      margin: 0 0 14px; font: 600 12px/1 ui-monospace, Menlo, Consolas, monospace;
+      letter-spacing: .2em; text-transform: uppercase; color: var(--acc);
+    }
+    .panel h3 { margin: 16px 0 8px; font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--acc); }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .grid2 { display: grid; gap: 14px; }
+    .cards { display: grid; gap: 14px; margin-bottom: 14px; }
+    @media (min-width: 760px) {
+      .grid2 { grid-template-columns: 1fr 1fr; }
+      .cards { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* cards de aparelho */
+    .dev-card {
+      position: relative; padding: 18px;
+      background: linear-gradient(160deg, rgba(14,45,114,.6), rgba(4,10,32,.9));
+      border: 1px solid rgba(54,151,214,.35);
+      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+    }
+    .dev-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dev-name { margin: 0; font-size: 18px; font-weight: 700; }
+    .dev-kind { font: 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
+    .dev-status { display: flex; align-items: center; gap: 9px; margin: 12px 0; font-size: 14px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .dot.on { background: var(--on); box-shadow: 0 0 0 3px rgba(52,211,153,.18), 0 0 12px var(--on); }
+    .dot.bg { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
+    .dot.off { background: var(--off); }
+    .dev-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+    .dev-stats dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; }
+    .k { font: 10px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
+
+    /* formulários */
+    input, textarea, select {
+      width: 100%; background: var(--bg2); color: var(--ink);
+      border: 0; border-bottom: 2px solid rgba(54,151,214,.45);
+      padding: 11px 12px; font: inherit; outline: none; border-radius: 0;
+    }
+    input:focus, textarea:focus, select:focus { border-bottom-color: var(--acc); box-shadow: 0 2px 14px rgba(54,151,214,.3); }
+    textarea { resize: vertical; min-height: 58px; }
+    input[type=file] { border: 0; padding: 8px 0; font-size: 13px; color: var(--ink); }
+    input[type=file]::file-selector-button {
+      margin-right: 10px; padding: 8px 12px; border: 1px solid rgba(54,151,214,.5);
+      background: transparent; color: var(--ink); font: inherit; cursor: pointer;
+    }
+
+    /* botões */
+    .btn {
+      appearance: none; border: 0; cursor: pointer; color: #fff;
+      font: 600 14px/1 system-ui, sans-serif; padding: 12px 18px;
+      background: linear-gradient(135deg, var(--pri), var(--pri2));
+      box-shadow: 0 0 18px rgba(3,88,200,.35);
+      clip-path: polygon(var(--cut-s) 0, 100% 0, 100% calc(100% - var(--cut-s)), calc(100% - var(--cut-s)) 100%, 0 100%, 0 var(--cut-s));
+      transition: filter .15s, transform .05s;
+    }
+    .btn:hover { filter: brightness(1.18); }
+    .btn:active { transform: translateY(1px); }
+    .btn:disabled { opacity: .5; cursor: default; }
+    .btn-s { padding: 8px 12px; font-size: 12px; }
+    .btn-ghost { background: transparent; box-shadow: none; border: 1px solid rgba(54,151,214,.55); color: var(--ink); clip-path: none; }
+    .btn-block { width: 100%; }
+    .btn-link { appearance: none; background: none; border: 0; color: var(--acc); font: 12px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; letter-spacing: .08em; text-transform: uppercase; }
+
+    /* itens em lista */
+    .item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 12px; margin-bottom: 8px; background: rgba(2,6,26,.65);
+      border-left: 3px solid var(--acc);
+    }
+    .item-body { min-width: 0; flex: 1; }
+    .meta { margin: 0; font: 11px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
+    .txt { margin: 3px 0 0; word-break: break-word; font-size: 14px; }
+    .acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .empty { color: rgba(212,223,231,.45); font-size: 13px; padding: 4px 0; }
+    .empty::before { content: "// "; color: var(--acc); font-family: ui-monospace, Menlo, Consolas, monospace; }
+
+    /* progresso e conexão direta */
+    .progress { height: 4px; margin: 12px 0 4px; background: var(--bg2); overflow: hidden; }
+    #upload-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--pri), var(--acc)); box-shadow: 0 0 10px var(--acc); transition: width .2s; }
+    .direct {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 12px; margin: 12px 0; border: 1px dashed rgba(54,151,214,.45);
+    }
+    #direct-state { margin: 0; font-size: 14px; }
+    #direct-progress-label { margin: 0; flex-basis: 100%; font: 11px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
+
+    /* rodapé */
+    .foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px; font-size: 13px; color: rgba(212,223,231,.6); }
+    #status { min-height: 20px; margin: 14px 0 0; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
+    .share-panel { border-color: rgba(54,151,214,.7); box-shadow: 0 0 26px rgba(54,151,214,.25); }
+    .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+    .head-row h2 { margin: 0; }
   </style>
 </head>
-<body class="bg-bg text-ink min-h-full font-sans" style="background:#040A20;color:#D4DFE7;margin:0">
+<body>
   <noscript><p style="padding:24px">Este app precisa de JavaScript ativado.</p></noscript>
-  <main class="mx-auto w-full max-w-5xl px-4 py-6 md:px-8">
-    <header class="mb-6 flex items-center gap-3">
-      <img src="icon-192.png" alt="" class="h-10 w-10 rounded-full" />
-      <h1 class="text-2xl font-bold tracking-tight">Azure HUB</h1>
+  <main class="wrap">
+    <header class="top">
+      <img class="logo" src="icon-192.png" alt="Azure HUB" />
+      <div class="brand">
+        <h1>AZURE HUB</h1>
+        <div class="sub">Sync node · smartphone ↔ tablet</div>
+      </div>
     </header>
 
-    <section id="share-panel" class="hidden mb-6 rounded-2xl bg-panel/60 border border-accent/40 p-5 flex flex-col gap-3">
-      <div class="flex items-center justify-between gap-2">
-        <h2 class="text-lg font-semibold">Recebido para enviar</h2>
-        <button id="btn-share-clear" class="text-xs text-ink/70 hover:text-ink">Descartar</button>
+    <section id="share-panel" class="panel share-panel hidden" style="margin-bottom:14px">
+      <div class="head-row">
+        <h2>Recebido para enviar</h2>
+        <button id="btn-share-clear" class="btn-link">Descartar</button>
       </div>
-      <ul id="share-list" class="flex flex-col gap-2"></ul>
+      <ul id="share-list" class="stack"></ul>
     </section>
-    <section id="onboarding" class="hidden grid gap-6 md:grid-cols-2">
-      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
-        <h2 class="text-lg font-semibold">Criar sala</h2>
-        <p class="text-sm text-ink/70">Use este aparelho como primeiro da sala e gere o PIN de pareamento.</p>
-        <input id="device-name" class="rounded-lg bg-bg border border-accent/30 px-3 py-2" placeholder="Nome deste aparelho" maxlength="60" />
-        <select id="device-kind" class="rounded-lg bg-bg border border-accent/30 px-3 py-2">
-          <option value="smartphone">Smartphone</option>
-          <option value="tablet">Tablet</option>
-        </select>
-        <button id="btn-create" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Criar sala</button>
-        <div id="pin-area" class="hidden rounded-lg border border-accent/40 p-4 text-center">
-          <p class="text-xs uppercase tracking-wide text-accent">PIN de pareamento (válido 10 min)</p>
-          <p id="pin-box" class="mt-2 text-3xl font-mono tracking-[0.3em]"></p>
-        </div>
-      </div>
 
-      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
-        <h2 class="text-lg font-semibold">Entrar com PIN</h2>
-        <p class="text-sm text-ink/70">Digite o PIN gerado no outro aparelho.</p>
-        <input id="pin-input" inputmode="numeric" maxlength="6" class="rounded-lg bg-bg border border-accent/30 px-3 py-2 font-mono tracking-widest" placeholder="000000" />
-        <button id="btn-pair" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Parear</button>
-      </div>
-      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
-        <h2 class="text-lg font-semibold">Arquivos</h2>
-        <div class="flex flex-col gap-2 sm:flex-row">
-          <input id="file-input" type="file" class="flex-1 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-2 file:text-ink" />
-          <button id="btn-upload" class="rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Enviar arquivo</button>
-        </div>
-        <div id="upload-progress" class="hidden h-2 w-full overflow-hidden rounded bg-bg"><div id="upload-bar" class="h-2 w-0 bg-accent transition-all"></div></div>
-        <div class="flex flex-col gap-2 rounded-lg border border-accent/20 p-3">
-          <div class="flex items-center justify-between gap-2">
-            <p id="direct-state" class="text-sm text-ink/80">Conexão direta não iniciada</p>
-            <button id="btn-direct" class="rounded-md bg-primary px-3 py-1 text-xs font-semibold hover:bg-accent">Conectar direto</button>
+    <section id="onboarding" class="hidden grid2">
+      <div class="panel">
+        <h2>Criar sala</h2>
+        <div class="stack">
+          <p style="margin:0;color:rgba(212,223,231,.7);font-size:14px">Este aparelho é o primeiro da sala. Ele gera o PIN de pareamento.</p>
+          <input id="device-name" placeholder="Nome deste aparelho" maxlength="60" />
+          <select id="device-kind">
+            <option value="smartphone">Smartphone</option>
+            <option value="tablet">Tablet</option>
+          </select>
+          <button id="btn-create" class="btn btn-block">Criar sala</button>
+          <div id="pin-area" class="hidden" style="text-align:center;padding:14px;border:1px solid rgba(54,151,214,.5)">
+            <div class="k">PIN de pareamento · 10 min</div>
+            <div id="pin-box" class="mono" style="font-size:34px;letter-spacing:.3em;margin-top:8px;color:#fff"></div>
           </div>
-          <p id="direct-progress-label" class="text-xs text-accent/80"></p>
         </div>
-        <ul id="incoming-list" class="flex flex-col gap-2"></ul>
-        <h3 class="text-sm font-semibold text-accent">Recebidos direto</h3>
-        <ul id="received-list" class="flex flex-col gap-2"><li class="text-sm text-ink/60">Nenhum arquivo recebido direto.</li></ul>
-        <p class="text-xs text-ink/50">Limite de 50 MB pelo relay. Arquivos não baixados expiram em 24 h.</p>
+      </div>
+
+      <div class="panel">
+        <h2>Entrar com PIN</h2>
+        <div class="stack">
+          <p style="margin:0;color:rgba(212,223,231,.7);font-size:14px">Digite o PIN exibido no outro aparelho.</p>
+          <input id="pin-input" inputmode="numeric" maxlength="6" class="mono" placeholder="000000" style="font-size:22px;letter-spacing:.3em;text-align:center" />
+          <button id="btn-pair" class="btn btn-block">Parear</button>
+        </div>
       </div>
     </section>
 
-    <section id="dashboard" class="hidden grid gap-6">
-      <div id="cards" class="grid gap-4 md:grid-cols-2"></div>
+    <section id="dashboard" class="hidden">
+      <div id="cards" class="cards"></div>
 
-      <div class="rounded-2xl bg-panel/60 border border-accent/20 p-5 flex flex-col gap-4">
-        <h2 class="text-lg font-semibold">Área de transferência</h2>
-        <div class="flex gap-2">
-          <textarea id="clip-input" rows="2" maxlength="10000" class="flex-1 rounded-lg bg-bg border border-accent/30 px-3 py-2" placeholder="Texto ou link para enviar ao outro aparelho"></textarea>
-          <button id="btn-send" class="self-end rounded-lg bg-primary px-4 py-2 font-semibold hover:bg-accent transition">Enviar</button>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Arquivos</h2>
+          <div class="stack">
+            <input id="file-input" type="file" />
+            <button id="btn-upload" class="btn btn-block">Enviar arquivo</button>
+            <div id="upload-progress" class="progress hidden"><div id="upload-bar"></div></div>
+          </div>
+
+          <div class="direct">
+            <p id="direct-state">Conexão direta não iniciada</p>
+            <button id="btn-direct" class="btn btn-s btn-ghost">Conectar direto</button>
+            <p id="direct-progress-label"></p>
+          </div>
+
+          <h3>Recebidos</h3>
+          <ul id="incoming-list" class="stack"></ul>
+
+          <h3>Recebidos direto</h3>
+          <ul id="received-list" class="stack"><li class="empty">Nenhum arquivo recebido direto.</li></ul>
+
+          <p class="meta" style="margin-top:14px">Limite de 50 MB pelo relay · pendentes expiram em 24 h</p>
         </div>
-        <ul id="clip-list" class="flex flex-col gap-2"></ul>
-        <p class="text-xs text-ink/50">Histórico de 7 dias. Itens mais antigos são removidos automaticamente.</p>
+
+        <div class="panel">
+          <h2>Área de transferência</h2>
+          <div class="stack">
+            <textarea id="clip-input" rows="2" maxlength="10000" placeholder="Texto ou link para o outro aparelho"></textarea>
+            <button id="btn-send" class="btn btn-block">Enviar</button>
+          </div>
+          <ul id="clip-list" class="stack" style="margin-top:14px"></ul>
+          <p class="meta" style="margin-top:14px">Histórico de 7 dias · itens antigos são removidos</p>
+        </div>
       </div>
     </section>
 
-    <div id="notify-row" class="mt-6 flex items-center justify-between gap-3">
-      <p class="text-xs text-ink/50">Receba aviso quando o outro aparelho enviar algo, mesmo com o app fechado.</p>
-      <button id="btn-notify" class="shrink-0 rounded-lg border border-accent/40 px-3 py-2 text-xs font-semibold hover:bg-panel">Ativar notificações</button>
-    </div>
-    <p id="status" class="mt-4 text-sm text-accent">Carregando Azure HUB…</p>
+    <footer class="foot">
+      <span>Receba aviso com o app fechado.</span>
+      <button id="btn-notify" class="btn btn-s btn-ghost">Ativar notificações</button>
+    </footer>
+    <p id="status">Iniciando…</p>
   </main>
 
   <script type="module" src="app.js"></script>
