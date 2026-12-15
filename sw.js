@@ -1,4 +1,4 @@
-const CACHE = 'azure-hub-v12';
+const CACHE = 'azure-hub-v15';
 const INBOX = 'azure-hub-share-inbox';
 const SHELL = [
   './index.html',
@@ -59,6 +59,7 @@ self.addEventListener('message', (event) => {
   const port = event.ports[0];
   const st = { port, name: d.name, size: d.size, controller: null, pendingResolve: null };
   DL.set(d.id, st);
+  port.postMessage({ type: 'ready' });
   port.onmessage = (e) => {
     const m = e.data || {};
     if (m.type === 'chunk') {

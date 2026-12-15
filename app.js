@@ -1,6 +1,6 @@
 import {
   ensureSession, getMyDevice, listRoomDevices, createRoom, createPairingPin, redeemPairingPin,
-  setMyPresence, addClipboardItem, listClipboard, supabase, resetRoom, renameMyDevice
+  setMyPresence, addClipboardItem, listClipboard, supabase, leaveRoom, renameMyDevice
 } from './supabase-client.js';
 import { isStale, startPresence } from './presence.js';
 import { sendFile, listIncoming, downloadIncoming, formatBytes, MAX_RELAY_BYTES } from './transfers.js';
@@ -186,7 +186,7 @@ function setupDirectLink() {
 }
 
 function directLabel(s) {
-  return ({ connecting: 'Conectando…', connected: 'Conexão direta ativa', closed: 'Conexão direta encerrada', failed: 'Falha na conexão direta (pode exigir TURN)', disconnected: 'Conexão direta interrompida' })[s] || s;
+  return ({ waiting: 'Aguardando o outro aparelho…', connecting: 'Negociando conexão…', connected: 'Conexão direta ativa', closed: 'Conexão direta encerrada', failed: 'Falha na conexão direta (rede bloqueia)', timeout: 'Sem resposta do outro aparelho', disconnected: 'Conexão direta interrompida' })[s] || s;
 }
 
 function refreshReceived() {
@@ -395,12 +395,12 @@ $('#btn-pin').addEventListener('click', async () => {
 });
 
 $('#btn-reset').addEventListener('click', async () => {
-  const ok = window.confirm('Refazer a sala apaga o pareamento e o histórico (área de transferência e arquivos) nos dois aparelhos. Continuar?');
+  const ok = window.confirm('Sair da sala remove este aparelho do grupo. Os outros aparelhos continuam na sala. Continuar?');
   if (!ok) return;
   try {
-    await resetRoom();
+    await leaveRoom();
     location.reload();
-  } catch (err) { $('#status').textContent = 'Erro ao refazer a sala: ' + err.message; }
+  } catch (err) { $('#status').textContent = 'Erro ao sair da sala: ' + err.message; }
 });
 
 if ('serviceWorker' in navigator) {

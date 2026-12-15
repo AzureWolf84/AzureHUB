@@ -47,11 +47,13 @@ export class DirectLink {
   }
 
   _newPc(peerId) {
+    if (this.pc) { try { this.pc.close(); } catch (_) {} }
+    clearTimeout(this.connectWatch);
     this.peerId = peerId;
     this.pc = new RTCPeerConnection({ iceServers: ICE });
-    this.pc.onicecandidate = (e) => { if (e.candidate) this._send(peerId, 'ice', e.candidate); };
     this.pc.onconnectionstatechange = () => {
       const s = this.pc.connectionState;
+      if (s === 'connected') clearTimeout(this.connectWatch);
       this.onState(s);
       if (s === 'failed' || s === 'disconnected' || s === 'closed') this._releaseWake();
     };
@@ -59,28 +61,75 @@ export class DirectLink {
     return this.pc;
   }
 
+  _waitGathering(pc) {
+    if (pc.iceGatheringState === 'complete') return Promise.resolve();
+    return new Promise((resolve) => {
+      const t = setTimeout(resolve, 4000);
+      pc.addEventListener('icegatheringstatechange', () => {
+        if (pc.iceGatheringState === 'complete') { clearTimeout(t); resolve(); }
+      });
+    });
+  }
+
+  _stopOffering() {
+    clearInterval(this.offerTimer);
+    this.offerTimer = null;
+  }
+
   async connect(peerId) {
+    if (this.pc && this.pc.connectionState === 'connected') return;
+    this._stopOffering();
     const pc = this._newPc(peerId);
     this._bindChannel(pc.createDataChannel('files', { ordered: true }));
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);
-    await this._send(peerId, 'offer', pc.localDescription);
-    this.onState('connecting');
+    await this._waitGathering(pc);
+    const sdp = pc.localDescription;
+    this.onState('waiting');
+    let attempts = 0;
+    const send = () => this._send(peerId, 'offer', sdp).catch(() => {});
+    send();
+    this.offerTimer = setInterval(() => {
+      if (pc.remoteDescription) { this._stopOffering(); return; }
+      attempts++;
+      if (attempts > 10) {
+        this._stopOffering();
+        try { pc.close(); } catch (_) {}
+        this.onState('timeout');
+        this.onError('Sem resposta do outro aparelho em 30 s. Confirme que o app está aberto no outro aparelho e que ele está na mesma rede.');
+        return;
+      }
+      send();
+    }, 3000);
   }
 
   async _onSignal(msg) {
     if (msg.to !== this.me) return;
     if (msg.type === 'offer') {
-      if (this.pc && this.pc.connectionState === 'connected') return;
+      const sdp = msg.data && msg.data.sdp;
+      if (this.pc && this.peerId === msg.from && this.lastOfferSdp === sdp) {
+        if (this.answerSdp) this._send(msg.from, 'answer', this.answerSdp).catch(() => {});
+        return;
+      }
+      if (this.pc && this.peerId === msg.from && this.pc.connectionState === 'connected') return;
+      this.lastOfferSdp = sdp;
       const pc = this._newPc(msg.from);
       await pc.setRemoteDescription(msg.data);
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      await this._send(msg.from, 'answer', pc.localDescription);
-    } else if (msg.type === 'answer' && this.pc) {
+      await this._waitGathering(pc);
+      this.answerSdp = pc.localDescription;
+      await this._send(msg.from, 'answer', this.answerSdp);
+    } else if (msg.type === 'answer' && this.pc && !this.pc.remoteDescription) {
       await this.pc.setRemoteDescription(msg.data);
-    } else if (msg.type === 'ice' && this.pc) {
-      try { await this.pc.addIceCandidate(msg.data); } catch (_) {}
+      this._stopOffering();
+      clearTimeout(this.connectWatch);
+      this.connectWatch = setTimeout(() => {
+        if (this.pc && this.pc.connectionState !== 'connected') {
+          this.onState('failed');
+          this.onError('Não foi possível estabelecer a conexão direta. A rede bloqueia a comunicação entre os aparelhos. Tente na mesma rede Wi-Fi ou no hotspot do celular.');
+        }
+      }, 30000);
     }
   }
 
@@ -103,6 +152,7 @@ export class DirectLink {
       return;
     }
     if (this.incoming && !this.incoming.rejected) {
+      this.incoming.lastActivity = Date.now();
       this.incoming.queue.push(data);
       this._drain();
     }
@@ -129,11 +179,17 @@ export class DirectLink {
       const ch = new MessageChannel();
       inc.port = ch.port1;
       inc.port.onmessage = (ev) => {
-        if (ev.data && ev.data.type === 'pull') {
+        const t = ev.data && ev.data.type;
+        if (t === 'ready') {
+          if (!inc.ready) {
+            inc.ready = true;
+            this._triggerDownload(inc.id, inc.name);
+          }
+        } else if (t === 'pull') {
           clearTimeout(inc.pullTimer);
           inc.credits++;
           this._drain();
-        } else if (ev.data && ev.data.type === 'cancel') {
+        } else if (t === 'cancel') {
           this._abortIncoming('Download cancelado no receptor.');
         }
       };
@@ -141,8 +197,13 @@ export class DirectLink {
       inc.pullTimer = setTimeout(() => {
         this._abortIncoming('O download não iniciou no receptor. Permita downloads deste site no Chrome e tente de novo.');
       }, PULL_TIMEOUT_MS);
-      this._triggerDownload(inc.id, inc.name);
     }
+    inc.lastActivity = Date.now();
+    inc.watch = setInterval(() => {
+      if (this.incoming === inc && Date.now() - inc.lastActivity > 30000) {
+        this._abortIncoming('Receptor sem dados por 30 s. O Chrome pode ter interrompido o download; confira o gerenciador de downloads.');
+      }
+    }, 5000);
     this._acquireWake();
   }
 
@@ -192,6 +253,7 @@ export class DirectLink {
   _finishIncoming() {
     const inc = this.incoming;
     clearTimeout(inc.pullTimer);
+    clearInterval(inc.watch);
     if (inc.mode === 'sw') {
       inc.port.postMessage({ type: 'end' });
     } else {
@@ -206,6 +268,7 @@ export class DirectLink {
     const inc = this.incoming;
     if (!inc) return;
     clearTimeout(inc.pullTimer);
+    clearInterval(inc.watch);
     if (inc.port) inc.port.postMessage({ type: 'abort' });
     this.incoming = null;
     if (!fromRemote) this._sendJson({ type: 'reject', msg: 'Receptor não conseguiu gravar o arquivo.' });

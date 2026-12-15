@@ -85,3 +85,8 @@ export async function renameMyDevice(name) {
   const { error } = await supabase.rpc('rename_my_device', { p_name: name });
   if (error) throw error;
 }
+
+export async function leaveRoom() {
+  const { error } = await supabase.rpc('leave_room');
+  if (error) throw error;
+}
