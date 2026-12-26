@@ -62,6 +62,16 @@ function paintDay() {
 const net = () => { $('net').textContent = navigator.onLine ? '' : 'Sem internet'; };
 addEventListener('online', net); addEventListener('offline', net);
 
+/* Mapa da Garagem na tela principal, só para olhar. O quadro só existe com a tela Início à vista. */
+let covered = false;
+function paintMap() {
+  const el = $('homemap'), i = cat.bySlugOf('garagem'), can = !!i && canEmbed(i) && !(wm.isPhone() && covered);
+  el.hidden = !i || !canEmbed(i); $('inicio').classList.toggle('has-map', !el.hidden);
+  if (!can) return el.replaceChildren();
+  if (el.firstChild) return;
+  const f = document.createElement('iframe'); f.title = 'Mapa'; f.src = new URL('mapa.html', i.url).href; f.allow = 'geolocation; fullscreen'; el.append(f);
+}
+
 /* Navegação. No celular cada tela entra no histórico, para o botão Voltar funcionar. */
 function define(id) {
   if (SCREENS[id]) return SCREENS[id];
@@ -137,6 +147,7 @@ function paintDock({ visible, active, all }) {
   for (const el of $('shortcuts').children) el.classList.toggle('on', ids.includes(`app-${el.dataset.ficha}`));
   $('inicio').inert = wm.isPhone() && visible.length > 0;
   document.body.classList.toggle('in-app', wm.isPhone() && visible.some((w) => w.app));
+  covered = visible.length > 0; paintMap();
 }
 function paintHome() {
   const f = cat.favs();
@@ -187,8 +198,9 @@ $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEv
 if (wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
 set('introDay', today());
 paintDock({ visible: [], active: null, all: [] });
-cat.onChange(paintHome); cat.onChange(paintDay); days.onDay(paintDay);
+cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
+paintMap();
 if (!fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
 addEventListener('online', () => refresh());

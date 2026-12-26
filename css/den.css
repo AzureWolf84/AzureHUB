@@ -353,3 +353,21 @@ button.app{border:0;background:none}
 .rota .rt li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .rota .rt small{display:block;color:var(--ink-soft)}
 .rota h3{margin-top:16px}
+
+/* Mapa na tela principal */
+.homemap{border:1px solid var(--line);border-radius:20px;background:var(--bar);overflow:hidden;height:300px;flex:0 0 auto}
+.homemap iframe{display:block;width:100%;height:100%;border:0}
+.booting .homemap{animation:show .35s 1.9s both}
+/* no computador o mapa ocupa o centro, no lugar do emblema */
+@media(min-width:1101px){.homemap{grid-area:moon;align-self:center;justify-self:center;width:min(100%,720px);height:min(100%,520px);min-height:200px}.home.has-map .moon{display:none}}
+@media(max-width:1100px){
+  .homemap{grid-area:map}
+  .home.has-map{grid-template:"clock moon" minmax(150px,1fr) "day day" auto "map map" auto "acts acts" auto "apps apps" auto/1fr 1fr;align-content:start}
+  .home.has-map:not(.has-day){grid-template:"clock moon" auto "map map" auto "acts acts" auto "apps apps" auto/1fr 1fr}
+}
+@media(max-width:759px){
+  .homemap{height:320px}
+  .home.has-map{grid-template:"clock moon" auto "day day" auto "map map" auto "acts acts" auto "apps apps" auto/minmax(0,1fr) auto}
+  .home.has-map:not(.has-day){grid-template:"clock moon" auto "map map" auto "acts acts" auto "apps apps" auto/minmax(0,1fr) auto}
+  .home.has-map .clock{padding-left:0;text-align:left}
+}
