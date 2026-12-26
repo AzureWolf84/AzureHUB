@@ -5,7 +5,7 @@ import * as cat from './catalog.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
 

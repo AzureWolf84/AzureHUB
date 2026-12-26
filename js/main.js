@@ -188,3 +188,7 @@ await cat.load();
 if (!fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
 addEventListener('online', () => refresh());
+// App instalado costuma ficar aberto em segundo plano: confere de novo ao voltar e a cada meia hora (o cache de 30 min protege o limite do GitHub).
+const recheck = () => { if (!document.hidden && navigator.onLine) refresh(); };
+document.addEventListener('visibilitychange', recheck);
+setInterval(recheck, 18e5);
