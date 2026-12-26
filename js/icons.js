@@ -13,5 +13,6 @@ export const ICONS = {
   ponto: icon('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>'), tarefa: icon('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/>'),
   nota: icon('<path d="M5 3.5h14v11l-6 6H5z"/><path d="M19 14.5h-6v6M8.5 8.5h7M8.5 12h4"/>'), digitalizar: icon('<path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4M3 12h18"/>'),
   jogar: icon('<path d="M7.5 7h9c3 0 4.5 3 4.5 7 0 2.5-1 4-2.5 4-2 0-2.5-3-4.5-3h-4c-2 0-2.5 3-4.5 3C4 18 3 16.5 3 14c0-4 1.5-7 4.5-7z"/><path d="M8.5 9.500v3M7 11h3M15.5 11v.01M17.5 9.500v.01"/>'), resumo: icon('<circle cx="12" cy="12" r="4"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.400M18.4 5.6 17 7M7 17l-1.4 1.4"/>'),
+  rota: icon('<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/>'),
   cards: icon('<rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="14" width="17" height="6" rx="2"/>'), up: icon('<path d="m6 14 6-6 6 6"/>'), down: icon('<path d="m6 10 6 6 6-6"/>'),
 };

@@ -6,6 +6,7 @@ import * as cat from './catalog.js';
 import * as gh from './github.js';
 import * as lock from './lock.js';
 import { appScreen, fichaScreen, formScreen, iconOf, opener, favClick, canEmbed, askNext, withQuery, showCategory } from './screens-apps.js';
+import { routeScreen } from './screens-rota.js';
 import { dayScreen, homeDay, homeActions } from './screens-day.js';
 import { ACTIONS } from './actions.js';
 import * as days from './day.js';
@@ -66,6 +67,7 @@ function define(id) {
   if (SCREENS[id]) return SCREENS[id];
   if (id === 'novo') return formScreen();
   if (id === 'resumo') return dayScreen;
+  if (id === 'rota') return routeScreen;
   const m = id.match(/^(app|ficha|editar)-(.+)$/); if (!m) return null;
   return { app: appScreen, ficha: fichaScreen, editar: formScreen }[m[1]](m[2]);
 }

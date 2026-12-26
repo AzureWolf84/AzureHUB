@@ -348,3 +348,8 @@ button.app{border:0;background:none}
 .lockbox::backdrop{background:var(--panel)}
 .lockbox details{max-width:360px;width:100%}.lockbox summary{min-height:44px;cursor:pointer}
 .lockveil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:var(--panel);z-index:3;padding:24px;text-align:center}
+
+.rota .rt{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rota .rt li{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rota .rt small{display:block;color:var(--ink-soft)}
+.rota h3{margin-top:16px}

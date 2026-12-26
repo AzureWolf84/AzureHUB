@@ -1,5 +1,6 @@
 // Ações rápidas: abrem o app já no ponto certo. "say" vale quando o app já está aberto, para não recarregar e perder nada.
 export const ACTIONS = [
+  { id: 'rota', title: 'Rota', icon: 'rota', screen: 'rota', words: 'destino viagem corrida cronometro garagem mapa' },
   { id: 'ponto', title: 'Bater ponto', icon: 'ponto', slug: 'ponto', query: { atalho: 'bater' }, words: 'batida entrada saida jornada' },
   { id: 'tarefa', title: 'Nova tarefa', icon: 'tarefa', slug: 'tarefas', query: { acao: 'tarefa' }, say: 'tarefa', words: 'criar adicionar' },
   { id: 'nota', title: 'Nova nota', icon: 'nota', slug: 'tarefas', query: { acao: 'nota' }, say: 'nota', words: 'anotar escrever' },
