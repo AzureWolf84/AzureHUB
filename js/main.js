@@ -170,6 +170,8 @@ async function setupOffline() {
     await navigator.serviceWorker.ready; offlineReady = true; fillAbout();
   } catch { /* prévia sem suporte: o app funciona, só não abre sem internet */ }
 }
+// Sobras do Azure HUB antigo: sessão do projeto desativado, sem uso no Den.
+function dropOldSession() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('sb-kapfygnwwthhftfbaigx-')) localStorage.removeItem(k); } catch { /* sem acesso */ } }
 
 applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;
@@ -184,5 +186,5 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); days.onDay(paintDay);
 await cat.load();
 if (!fromShortcut() && fromHash()) wm.show(fromHash());
-setupOffline(); refresh();
+dropOldSession(); setupOffline(); refresh();
 addEventListener('online', () => refresh());

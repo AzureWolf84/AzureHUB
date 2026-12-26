@@ -44,7 +44,7 @@ const ajustes = {
     <section><h3>Seu catálogo</h3><p>Guarda projetos adicionados, fichas editadas e pendências. Fica só neste navegador até a etapa 4.</p>
     <div class="row"><button type="button" class="btn alt" id="cat-import">Importar catálogo</button><button type="button" class="btn alt" id="cat-export">${framed ? 'Copiar catálogo' : 'Exportar catálogo'}</button><input type="file" id="cat-file" accept=".json,application/json" hidden></div></section>
     <section class="only-phone"><h3>Backup</h3><p>A tela de backup fica aqui no celular.</p><div class="row"><button type="button" class="btn alt" id="go-backup">Abrir backup</button></div></section>
-    <section><h3>Sobre</h3><p>Azure Den ${VERSION}, versão de teste. <span id="offline-state"></span></p><div class="row"><button type="button" class="btn" id="install" hidden>Instalar neste aparelho</button></div></section>`,
+    <section><h3>Sobre</h3><p>Azure Den ${VERSION}. <span id="offline-state"></span></p><div class="row"><button type="button" class="btn" id="install" hidden>Instalar neste aparelho</button></div></section>`,
   wire(el, ctx) {
     el.addEventListener('change', (e) => {
       const { name, value } = e.target;

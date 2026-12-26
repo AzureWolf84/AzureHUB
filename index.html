@@ -1,271 +1,52 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Azure HUB</title>
-  <meta name="theme-color" content="#040A20" />
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="icon-192.png" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
-  <style>
-    :root {
-      --bg: #040A20; --bg2: #02061A; --panel: #0E2D72;
-      --pri: #0358C8; --pri2: #0A6CFF; --acc: #3697D6; --ink: #D4DFE7;
-      --on: #34d399; --warn: #fbbf24; --off: #64748b;
-      --cut: 14px; --cut-s: 8px;
-      box-sizing: border-box;
-      padding-top: env(safe-area-inset-top, 0px);
-      padding-bottom: env(safe-area-inset-bottom, 0px);
-    }
-    *, *::before, *::after { box-sizing: border-box; }
-    html, body { min-height: 100%; }
-    body {
-      margin: 0; color: var(--ink); background: var(--bg);
-      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    body::before {
-      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
-      background:
-        radial-gradient(900px 480px at 50% -12%, rgba(3,88,200,.38), transparent 62%),
-        linear-gradient(rgba(54,151,214,.07) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(54,151,214,.07) 1px, transparent 1px);
-      background-size: auto, 28px 28px, 28px 28px;
-    }
-    .wrap { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 18px 16px 36px; }
-    .hidden { display: none !important; }
-    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
-
-    /* cabeçalho */
-    .top { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
-    .logo {
-      width: 60px; height: 60px; border-radius: 50%; flex: none;
-      box-shadow: 0 0 0 2px var(--acc), 0 0 26px rgba(54,151,214,.65);
-    }
-    .brand h1 { margin: 0; font-size: 22px; letter-spacing: .34em; font-weight: 800; }
-    .brand .sub { margin-top: 4px; font: 11px/1.2 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); letter-spacing: .16em; text-transform: uppercase; }
-
-    /* painéis com cantos chanfrados */
-    .panel {
-      position: relative; padding: 18px;
-      background: linear-gradient(160deg, rgba(14,45,114,.55), rgba(4,10,32,.88));
-      border: 1px solid rgba(54,151,214,.3);
-      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-    }
-    .panel h2 {
-      margin: 0 0 14px; font: 600 12px/1 ui-monospace, Menlo, Consolas, monospace;
-      letter-spacing: .2em; text-transform: uppercase; color: var(--acc);
-    }
-    .panel h3 { margin: 16px 0 8px; font: 600 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .18em; text-transform: uppercase; color: var(--acc); }
-    .stack { display: flex; flex-direction: column; gap: 10px; }
-    .grid2 { display: grid; gap: 14px; }
-    .cards { display: grid; gap: 14px; margin-bottom: 14px; }
-    @media (min-width: 760px) {
-      .grid2 { grid-template-columns: 1fr 1fr; }
-      .cards { grid-template-columns: 1fr 1fr; }
-    }
-
-    /* cards de aparelho */
-    .dev-card {
-      position: relative; padding: 18px;
-      background: linear-gradient(160deg, rgba(14,45,114,.6), rgba(4,10,32,.9));
-      border: 1px solid rgba(54,151,214,.35);
-      clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
-    }
-    .dev-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .dev-name { margin: 0; font-size: 18px; font-weight: 700; }
-    .dev-kind { font: 11px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
-    .dev-status { display: flex; align-items: center; gap: 9px; margin: 12px 0; font-size: 14px; }
-    .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
-    .dot.on { background: var(--on); box-shadow: 0 0 0 3px rgba(52,211,153,.18), 0 0 12px var(--on); }
-    .dot.bg { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
-    .dot.off { background: var(--off); }
-    .dev-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
-    .dev-stats dd { margin: 3px 0 0; font-size: 16px; font-weight: 600; }
-    .k { font: 10px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--acc); }
-
-    /* formulários */
-    input, textarea, select {
-      width: 100%; background: var(--bg2); color: var(--ink);
-      border: 0; border-bottom: 2px solid rgba(54,151,214,.45);
-      padding: 11px 12px; font: inherit; outline: none; border-radius: 0;
-    }
-    input:focus, textarea:focus, select:focus { border-bottom-color: var(--acc); box-shadow: 0 2px 14px rgba(54,151,214,.3); }
-    textarea { resize: vertical; min-height: 58px; }
-    input[type=file] { border: 0; padding: 8px 0; font-size: 13px; color: var(--ink); }
-    input[type=file]::file-selector-button {
-      margin-right: 10px; padding: 8px 12px; border: 1px solid rgba(54,151,214,.5);
-      background: transparent; color: var(--ink); font: inherit; cursor: pointer;
-    }
-
-    /* botões */
-    .btn {
-      appearance: none; border: 0; cursor: pointer; color: #fff;
-      font: 600 14px/1 system-ui, sans-serif; padding: 12px 18px;
-      background: linear-gradient(135deg, var(--pri), var(--pri2));
-      box-shadow: 0 0 18px rgba(3,88,200,.35);
-      clip-path: polygon(var(--cut-s) 0, 100% 0, 100% calc(100% - var(--cut-s)), calc(100% - var(--cut-s)) 100%, 0 100%, 0 var(--cut-s));
-      transition: filter .15s, transform .05s;
-    }
-    .btn:hover { filter: brightness(1.18); }
-    .btn:active { transform: translateY(1px); }
-    .btn:disabled { opacity: .5; cursor: default; }
-    .btn-s { padding: 8px 12px; font-size: 12px; }
-    .btn-ghost { background: transparent; box-shadow: none; border: 1px solid rgba(54,151,214,.55); color: var(--ink); clip-path: none; }
-    .btn-block { width: 100%; }
-    .btn-link { appearance: none; background: none; border: 0; color: var(--acc); font: 12px ui-monospace, Menlo, Consolas, monospace; cursor: pointer; letter-spacing: .08em; text-transform: uppercase; }
-
-    /* itens em lista */
-    .item {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 10px 12px; margin-bottom: 8px; background: rgba(2,6,26,.65);
-      border-left: 3px solid var(--acc);
-    }
-    .item-body { min-width: 0; flex: 1; }
-    .meta { margin: 0; font: 11px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
-    .txt { margin: 3px 0 0; word-break: break-word; font-size: 14px; }
-    .acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
-    ul { list-style: none; margin: 0; padding: 0; }
-    .empty { color: rgba(212,223,231,.45); font-size: 13px; padding: 4px 0; }
-    .empty::before { content: "// "; color: var(--acc); font-family: ui-monospace, Menlo, Consolas, monospace; }
-
-    /* progresso e conexão direta */
-    .progress { height: 4px; margin: 12px 0 4px; background: var(--bg2); overflow: hidden; }
-    #upload-bar { height: 100%; width: 0; background: linear-gradient(90deg, var(--pri), var(--acc)); box-shadow: 0 0 10px var(--acc); transition: width .2s; }
-    .direct {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-      padding: 12px; margin: 12px 0; border: 1px dashed rgba(54,151,214,.45);
-    }
-    #direct-state { margin: 0; font-size: 14px; }
-    #direct-progress-label { margin: 0; flex-basis: 100%; font: 11px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
-
-    /* rodapé */
-    .foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px; font-size: 13px; color: rgba(212,223,231,.6); }
-    #status { min-height: 20px; margin: 14px 0 0; font: 13px/1.4 ui-monospace, Menlo, Consolas, monospace; color: var(--acc); }
-    .share-panel { border-color: rgba(54,151,214,.7); box-shadow: 0 0 26px rgba(54,151,214,.25); }
-    .head-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
-    .head-row h2 { margin: 0; }
-    .room-panel { margin-bottom: 14px; }
-    .room-row { display: flex; gap: 10px; flex-wrap: wrap; }
-    .pin-live { margin-top: 14px; padding: 14px; border: 1px solid rgba(54,151,214,.5); text-align: center; }
-    .pin-code { font-size: 36px; letter-spacing: .3em; color: #fff; margin: 8px 0; text-shadow: 0 0 14px rgba(54,151,214,.8); }
-    .queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
-    .you { font: 10px/1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: .14em; text-transform: uppercase; color: var(--ok, #34d399); border: 1px solid rgba(52,211,153,.5); padding: 3px 6px; margin-left: 8px; vertical-align: middle; }
-    .rename-btn { margin-top: 12px; width: 100%; }
-  </style>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; frame-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Azure Den</title>
+<meta name="claude:search" content="Azure Den, painel pessoal de web apps com aparência de sistema operacional. A pessoa procura e abre apps em janelas sobre uma caverna facetada com lua e montanhas, consulta a ficha de cada projeto, marca favoritos, anota pendências e escolhe entre três emblemas de lobo. Tem tema de dia e de noite e abertura animada. Também chamado de launcher, hub ou área de trabalho.">
+<meta name="description" content="A porta de entrada dos seus web apps, aparelhos e arquivos.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040A20">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/den.css">
 </head>
-<body>
-  <noscript><p style="padding:24px">Este app precisa de JavaScript ativado.</p></noscript>
-  <main class="wrap">
-    <header class="top">
-      <img class="logo" src="icon-192.png" alt="Azure HUB" />
-      <div class="brand">
-        <h1>AZURE HUB</h1>
-        <div class="sub">Sync node · smartphone ↔ tablet</div>
-      </div>
-    </header>
+<body class="booting">
+<div class="scene" aria-hidden="true">
+  <div class="sky"></div>
+  <svg class="land" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" id="land"></svg>
+  <div class="rock rock-l"><svg viewBox="0 0 300 900" preserveAspectRatio="none" id="rock-l"></svg></div>
+  <div class="rock rock-r"><svg viewBox="0 0 300 900" preserveAspectRatio="none" id="rock-r"></svg></div>
+</div>
 
-    <section id="share-panel" class="panel share-panel hidden" style="margin-bottom:14px">
-      <div class="head-row">
-        <h2>Recebido para enviar</h2>
-        <button id="btn-share-clear" class="btn-link">Descartar</button>
-      </div>
-      <ul id="share-list" class="stack"></ul>
-    </section>
+<header class="top">
+  <span class="brand"><span class="mark" data-wolf></span>Azure Den</span>
+  <span class="net" id="net" role="status"></span><button type="button" class="search" id="search" title="Procurar (Ctrl+K)"></button>
+</header>
 
-    <section id="onboarding" class="hidden grid2">
-      <div class="panel">
-        <h2>Criar sala</h2>
-        <div class="stack">
-          <p style="margin:0;color:rgba(212,223,231,.7);font-size:14px">Este aparelho é o primeiro da sala. Ele gera o PIN de pareamento.</p>
-          <input id="device-name" placeholder="Nome deste aparelho" maxlength="60" />
-          <select id="device-kind">
-            <option value="smartphone">Smartphone</option>
-            <option value="tablet">Tablet</option>
-          </select>
-          <button id="btn-create" class="btn btn-block">Criar sala</button>
-          <div id="pin-area" class="hidden" style="text-align:center;padding:14px;border:1px solid rgba(54,151,214,.5)">
-            <div class="k">PIN de pareamento · 10 min</div>
-            <div id="pin-box" class="mono" style="font-size:34px;letter-spacing:.3em;margin-top:8px;color:#fff"></div>
-          </div>
-        </div>
-      </div>
+<main class="home" id="inicio">
+  <div class="moon"><span data-wolf></span></div>
+  <div class="side"><div class="clock">
+    <h1 id="hello">Azure Den</h1>
+    <p class="time" id="time"></p>
+    <p id="date"></p>
+  </div>
+  <section class="day" id="day" aria-label="Seu dia" hidden></section></div>
+  <nav class="actions" id="actions" aria-label="Ações rápidas"></nav>
+  <nav class="shortcuts" id="shortcuts" aria-label="Seus apps"></nav>
+</main>
 
-      <div class="panel">
-        <h2>Entrar com PIN</h2>
-        <div class="stack">
-          <p style="margin:0;color:rgba(212,223,231,.7);font-size:14px">Digite o PIN exibido no outro aparelho.</p>
-          <input id="pin-input" inputmode="numeric" maxlength="6" class="mono" placeholder="000000" style="font-size:22px;letter-spacing:.3em;text-align:center" />
-          <button id="btn-pair" class="btn btn-block">Parear</button>
-        </div>
-      </div>
-    </section>
+<div class="windows" id="windows"></div>
+<nav class="dock" id="dock" aria-label="Telas do Azure Den"></nav>
+<div class="toast" id="toast" role="status" hidden></div>
 
-    <section id="dashboard" class="hidden">
-      <div id="cards" class="cards"></div>
+<dialog class="palette" id="palette" aria-label="Procurar"><input id="palette-input" type="search" placeholder="Procurar app ou tela" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-autocomplete="list" autocomplete="off" aria-label="Procurar app ou tela"><ul id="palette-list" role="listbox" aria-label="Resultados"></ul></dialog>
 
-      <div class="panel room-panel">
-        <h2>Sala</h2>
-        <div class="room-row">
-          <button id="btn-pin" class="btn btn-s">Gerar PIN para outro aparelho</button>
-          <button id="btn-reset" class="btn btn-s btn-ghost">Sair da sala</button>
-        </div>
-        <div id="pin-live" class="pin-live hidden">
-          <div class="k">PIN válido por <span id="pin-timer">10:00</span></div>
-          <div id="pin-live-box" class="pin-code mono"></div>
-          <p class="meta">No outro aparelho: abra o app, toque em "Entrar com PIN" e digite estes 6 dígitos.</p>
-        </div>
-      </div>
-
-      <div class="grid2">
-        <div class="panel">
-          <h2>Arquivos</h2>
-          <div class="stack">
-            <input id="file-input" type="file" multiple />
-            <button id="btn-upload" class="btn btn-block">Adicionar à fila e enviar</button>
-          </div>
-
-          <div class="queue-head">
-            <p id="queue-summary" class="meta"></p>
-            <button id="btn-queue-clear" class="btn-link">Limpar concluídos</button>
-          </div>
-          <ul id="queue-list" class="stack"><li class="empty">Fila vazia.</li></ul>
-
-          <div class="direct">
-            <p id="direct-state">Conexão direta não iniciada</p>
-            <button id="btn-direct" class="btn btn-s btn-ghost">Conectar direto</button>
-            <p id="direct-progress-label"></p>
-          </div>
-
-          <h3>Recebidos</h3>
-          <ul id="incoming-list" class="stack"></ul>
-
-          <h3>Recebidos direto</h3>
-          <ul id="received-list" class="stack"><li class="empty">Nenhum arquivo recebido direto.</li></ul>
-
-          <p class="meta" style="margin-top:14px">Limite de 50 MB pelo relay · pendentes expiram em 24 h</p>
-        </div>
-
-        <div class="panel">
-          <h2>Área de transferência</h2>
-          <div class="stack">
-            <textarea id="clip-input" rows="2" maxlength="10000" placeholder="Texto ou link para o outro aparelho"></textarea>
-            <button id="btn-send" class="btn btn-block">Enviar</button>
-          </div>
-          <ul id="clip-list" class="stack" style="margin-top:14px"></ul>
-          <p class="meta" style="margin-top:14px">Histórico de 7 dias · itens antigos são removidos</p>
-        </div>
-      </div>
-    </section>
-
-    <footer class="foot">
-      <span>Receba aviso com o app fechado.</span>
-      <button id="btn-notify" class="btn btn-s btn-ghost">Ativar notificações</button>
-    </footer>
-    <p id="status">Iniciando…</p>
-  </main>
-
-  <script type="module" src="app.js"></script>
+<div class="boot" id="boot"><span class="eyes" id="eyes"></span><button type="button" id="skip">Pular abertura</button></div>
+<noscript><p class="noscript">O Azure Den precisa de JavaScript para abrir.</p></noscript>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>

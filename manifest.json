@@ -1,43 +1,24 @@
 {
-  "name": "Azure HUB",
-  "short_name": "Azure HUB",
-  "description": "Sincronização entre smartphone e tablet Android",
+  "id": "/AzureHUB/index.html",
+  "name": "Azure Den",
+  "short_name": "Azure Den",
+  "description": "A porta de entrada dos seus web apps, aparelhos e arquivos.",
+  "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#040A20",
-  "theme_color": "#040A20",
+  "background_color": "#02050F",
+  "theme_color": "#050E29",
   "icons": [
-    {
-      "src": "icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "share_target": {
-    "action": "./share-target",
-    "method": "POST",
-    "enctype": "multipart/form-data",
-    "params": {
-      "title": "title",
-      "text": "text",
-      "url": "url",
-      "files": [
-        {
-          "name": "files",
-          "accept": [
-            "*/*"
-          ]
-        }
-      ]
-    }
-  }
+  "shortcuts": [
+    { "name": "Bater ponto", "url": "./index.html#acao-ponto" },
+    { "name": "Nova nota", "url": "./index.html#acao-nota" },
+    { "name": "Digitalizar", "url": "./index.html#acao-digitalizar" },
+    { "name": "Seu dia", "url": "./index.html#resumo" }
+  ]
 }
