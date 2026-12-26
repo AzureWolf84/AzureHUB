@@ -5,7 +5,8 @@ import * as cat from './catalog.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.4.0';
+import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
 
@@ -83,6 +84,6 @@ export const SCREENS = {
   apps: appsScreen,
   arquivos: { title: 'Arquivos', size: [560, 380], html: () => soon('arquivos', 'Enviar entre seus aparelhos', 'A transferência entra na etapa 5, depois da conexão dos aparelhos. Até lá, nenhum arquivo sai deste aparelho.') },
   aparelhos: { title: 'Aparelhos', size: [600, 560], ...aparelhos },
-  backup: { title: 'Backup', size: [560, 380], html: () => soon('backup', 'Backup de todos os apps', 'O backup semanal criptografado no Google Drive entra na etapa 6. Até lá, use o backup de cada app.') },
+  backup: backupScreen,
   ajustes: { title: 'Ajustes', size: [680, 600], ...ajustes },
 };
