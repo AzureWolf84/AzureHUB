@@ -1,3 +1,4 @@
+import * as lock from './lock.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
 import { ICONS } from './icons.js';
@@ -80,7 +81,7 @@ function fichaBody(i) {
   return `<div class="ficha"><div class="lead">${i.image ? `<img class="full" src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div class="main">
     <div class="who">${iconOf(i)}<div><h3>${esc(i.name)}</h3><p>${esc(i.about) || 'Sem descrição.'}</p></div></div>
     <div class="row">${i.mode === 'note' ? '' : opener(i, 'btn', actionWord(i))}<button type="button" class="btn alt" data-favorite>${cat.isFav(i.id) ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}</button><button type="button" class="btn alt" data-edit>Editar</button></div>
-    ${i.guarded ? `<p class="note">${ICONS.lock}<span>Vai pedir sua biometria antes de abrir. A proteção entra na etapa 4.</span></p>` : ''}
+    ${i.guarded ? `<p class="note">${ICONS.lock}<span>${lock.enabled() ? 'Pede sua biometria sempre que abrir pelo Den.' : 'Ative o bloqueio em Ajustes para pedir biometria ao abrir.'}</span></p>` : ''}
     ${i.mode === 'note' ? `<p class="note">${ICONS.lock}<span>Fica só no computador do trabalho. Por decisão do projeto, não é publicado.</span></p>` : ''}
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div></div>
     ${i.use.length ? `<section><h3>Como usar</h3><ol>${i.use.map((u) => `<li>${esc(u)}</li>`).join('')}</ol></section>` : ''}
@@ -189,17 +190,19 @@ export const appScreen = (slug) => {
       el.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !m.hidden) { e.preventDefault(); toggle(false); more.focus(); } });
       m.addEventListener('click', async (e) => {
         const b = e.target.closest('a,button'); if (!b) return; toggle(false);
+        // Abrir fora também passa pela biometria.
+        if (b.tagName === 'A' && i.guarded && lock.enabled()) { e.preventDefault(); if (await lock.verify()) { const a = b.cloneNode(true); document.body.append(a); a.click(); a.remove(); } return; }
         if ('copy' in b.dataset) { try { await navigator.clipboard.writeText(i.url); ctx.toast('Endereço copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } }
-        if ('reload' in b.dataset) mount();
+        if ('reload' in b.dataset && !box.querySelector('.lockveil')) mount();
       });
       function mount() {
         box.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.title = i.name;
         f.allow = 'camera; microphone; geolocation; fullscreen; clipboard-read; clipboard-write; web-share; autoplay; gamepad; accelerometer; gyroscope; screen-wake-lock';
         box.classList.remove('ready'); f.addEventListener('load', () => box.classList.add('ready')); f.src = withQuery(i.url, queries.get(slug)); queries.delete(slug); box.append(f);
       }
-      if (box) mount();
+      const unguard = box && i.guarded ? lock.guard(box, i.name, mount) : (box && mount(), () => {});
       el.querySelector('[data-full]')?.addEventListener('click', async () => { try { await box.requestFullscreen(); box.querySelector('iframe').focus(); } catch { ctx.maximize(`app-${slug}`); ctx.toast('Este navegador não oferece tela cheia'); } });
-      return () => { document.removeEventListener('pointerdown', away); removeEventListener('blur', away); };
+      return () => { unguard(); document.removeEventListener('pointerdown', away); removeEventListener('blur', away); };
     },
   };
 };

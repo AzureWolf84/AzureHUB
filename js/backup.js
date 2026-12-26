@@ -13,7 +13,7 @@ export const APPS = [
   { id: 'gestacao', name: 'GestaçãoCare (dados de saúde)', dbs: ['GestacaoCareDB'], ls: starts('GestacaoCareDB_') },
   { id: 'racing', name: 'Racing 2D', dbs: [], ls: (k) => k === 'r2save' || k === 'r2best' },
   { id: 'warrior', name: 'World Warrior', dbs: [], ls: starts('ww16_') },
-  { id: 'den', name: 'Azure Den (catálogo e preferências)', dbs: ['azure-den'], ls: starts('azure-den.'), skipStores: ['cache'] },
+  { id: 'den', name: 'Azure Den (catálogo e preferências)', dbs: ['azure-den'], ls: (k) => k.startsWith('azure-den.') && !k.startsWith('azure-den.lock.'), skipStores: ['cache'] },
 ];
 const byId = new Map(APPS.map((a) => [a.id, a]));
 const lsKeys = (app) => Object.keys(localStorage).filter((k) => app.ls(k) && !SECRET.test(k));

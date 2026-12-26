@@ -1,4 +1,6 @@
 import * as bk from './backup.js';
+import * as lock from './lock.js';
+const allowed = async (ids) => !ids.some((i) => i === 'prosperity' || i === 'gestacao') || lock.verify();
 
 const KEY = 'azure-den.backup.';
 const readOk = () => { try { const v = JSON.parse(localStorage.getItem(`${KEY}ok`)); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -39,6 +41,7 @@ export const backupScreen = {
       const { p1, p2 } = make.elements, ids = picked(list);
       if (!ids.length) { made.textContent = 'Marque pelo menos um app.'; return; }
       if (p1.value !== p2.value) { made.textContent = 'As senhas não são iguais.'; return; }
+      if (!(await allowed(ids))) { made.textContent = 'Biometria não confirmada.'; return; }
       busy(true); made.textContent = 'Lendo e cifrando...';
       try {
         const apps = (await bk.snapshot(ids)).filter(bk.countOf), now = new Date();
@@ -72,6 +75,7 @@ export const backupScreen = {
       if (document.querySelector('iframe')) { msg.textContent = 'Feche as janelas dos apps abertos no Den antes de restaurar.'; return; }
       const why = await bk.blockers(apps); if (why.length) { msg.textContent = why.join(' '); return; }
       if (!go.dataset.sure) { go.dataset.sure = '1'; go.textContent = 'Confirmar: substituir os dados'; msg.textContent = 'Feche também os apps abertos em outras abas. Toque de novo para confirmar.'; return; }
+      if (!(await allowed(apps.map((a) => a.id)))) { msg.textContent = 'Biometria não confirmada.'; return; }
       busy(true); msg.textContent = 'Fazendo a cópia de segurança e restaurando...';
       try {
         const before = await bk.snapshot(apps.map((a) => a.id));

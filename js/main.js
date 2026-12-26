@@ -4,6 +4,7 @@ import { SCREENS } from './screens.js';
 import { ICONS } from './icons.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
+import * as lock from './lock.js';
 import { appScreen, fichaScreen, formScreen, iconOf, opener, favClick, canEmbed, askNext, withQuery, showCategory } from './screens-apps.js';
 import { dayScreen, homeDay, homeActions } from './screens-day.js';
 import { ACTIONS } from './actions.js';
@@ -173,6 +174,7 @@ async function setupOffline() {
 // Sobras do Azure HUB antigo: sessão do projeto desativado, sem uso no Den.
 function dropOldSession() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('sb-kapfygnwwthhftfbaigx-')) localStorage.removeItem(k); } catch { /* sem acesso */ } }
 
+lock.start();
 applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;
 const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot };

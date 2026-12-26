@@ -5,7 +5,8 @@ import * as cat from './catalog.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
+import * as lock from './lock.js';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
@@ -40,6 +41,8 @@ const ajustes = {
     <section><h3>Tema</h3><fieldset class="seg" aria-label="Tema">${radios('theme', [['auto', 'Seguir o aparelho'], ['light', 'Dia'], ['dark', 'Noite']])}</fieldset></section>
     <section><h3>Abertura animada</h3><fieldset class="seg" aria-label="Abertura">${radios('intro', [['always', 'Sempre'], ['daily', 'Uma vez por dia'], ['never', 'Nunca']])}</fieldset>
     <div class="row"><button type="button" class="btn alt" id="replay">Ver abertura</button></div></section>
+    <section><h3>Bloqueio por biometria</h3><p>Pede a digital, o rosto ou a senha da tela após 5 minutos fora do Den e sempre que abrir Prosperity ou GestaçãoCare. Vale só dentro do Den: quem abrir o app pelo endereço direto não passa por ele.</p>
+    <p id="lock-state" role="status"></p><div class="row"><button type="button" class="btn alt" id="lock-toggle" hidden></button></div></section>
     <section><h3>Resumo do dia</h3><p>Escolha quais apps mostram dados no início.</p><div class="row"><button type="button" class="btn alt" data-go="resumo">Escolher apps</button></div></section>
     <section><h3>Favoritos do início</h3><p>A ordem daqui é a ordem dos ícones. Cabem ${cat.MAX_FAVS}.</p><ul class="order" id="fav-order"></ul></section>
     <section><h3>Seu catálogo</h3><p>Guarda projetos adicionados, fichas editadas e pendências. Fica só neste navegador até a etapa 4.</p>
@@ -57,6 +60,18 @@ const ajustes = {
     el.querySelector('#replay').addEventListener('click', ctx.replay);
     el.querySelector('#go-backup').addEventListener('click', () => ctx.open('backup'));
     ctx.fillAbout(el);
+    const state = el.querySelector('#lock-state'), toggle = el.querySelector('#lock-toggle');
+    const paintLock = async (text) => {
+      const can = await lock.supported(), on = lock.enabled();
+      toggle.hidden = !can && !on; toggle.textContent = on ? 'Desligar bloqueio' : 'Ativar bloqueio';
+      state.textContent = text ?? (on ? 'Bloqueio ativo neste aparelho.' : can ? 'Bloqueio desligado.' : 'Este navegador não oferece biometria.');
+    };
+    toggle.addEventListener('click', async () => {
+      if (lock.enabled()) { paintLock((await lock.turnOff()) ? 'Bloqueio desligado.' : 'Não foi possível confirmar. O bloqueio continua ativo.'); return; }
+      try { const code = await lock.enable(); paintLock(`Bloqueio ativo. Anote o código de recuperação, que não aparece de novo: ${code}`); }
+      catch { paintLock('O bloqueio não foi ativado. Confira se o aparelho tem bloqueio de tela.'); }
+    });
+    paintLock();
     const order = el.querySelector('#fav-order'), file = el.querySelector('#cat-file');
     const draw = () => {
       const f = cat.favs();

@@ -342,3 +342,9 @@ button.app{border:0;background:none}
 @media(max-height:760px) and (min-width:1101px){.home{padding-block:10px;row-gap:10px}.side{gap:8px}.clock h1{display:none}.time{font-size:46px}.clock p:last-child{font-size:14px}.dayrow{min-height:44px;padding-block:3px}.dayrow img,.dayrow .tile{width:32px;height:32px}.day .link{min-height:36px}.shortcuts .app{padding-block:5px}.app img,.tile{width:48px;height:48px}}
 @media(max-height:560px) and (min-width:760px){.home,.home:not(.has-day){grid-template:"apps side" auto "acts acts" auto/1.2fr 1fr;overflow-y:auto}.side{display:grid}.clock{text-align:right}.has-day .day ul{display:block}.moon{display:none}.shortcuts{grid-template-columns:repeat(5,minmax(0,84px))}.app img,.shortcuts .tile{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.booting .boot{display:none}}
+
+.lockbox{width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:24px;background:var(--panel);color:var(--ink);overflow:auto;text-align:center}
+.lockbox[open]{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px}
+.lockbox::backdrop{background:var(--panel)}
+.lockbox details{max-width:360px;width:100%}.lockbox summary{min-height:44px;cursor:pointer}
+.lockveil{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;background:var(--panel);z-index:3;padding:24px;text-align:center}
