@@ -493,5 +493,21 @@ export const BASE = [
   "icon": "icons/apps/warrior.webp",
   "image": "shots/warrior.webp",
   "source": "GitHub"
+ },
+ {
+   "id": "gh:salao-de-jogos",
+   "slug": "salao",
+   "name": "Salão de Jogos",
+   "short": "Salão",
+   "category": "Jogos",
+   "about": "Seu acervo pronto para jogar; a inclusão é no Jogos Fechados",
+   "use": [
+     "Abre o Salão em modo somente jogar.",
+     "Escolha o jogo, toque em Iniciar Jogatina e selecione o arquivo no aparelho.",
+     "Para incluir, editar ou remover jogos, use o app Jogos Fechados."
+   ],
+   "url": "https://antelmojogosfechados.lovable.app/disponiveis?modo=jogar",
+   "icon": "icons/apps/salao.webp",
+   "source": "Lovable"
  }
 ];

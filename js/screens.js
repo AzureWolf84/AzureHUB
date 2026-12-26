@@ -5,7 +5,7 @@ import * as cat from './catalog.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 import * as lock from './lock.js';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
