@@ -8,8 +8,8 @@ export async function toggle() {
   localStorage.setItem(KEY, 'sim'); return true;
 }
 // O texto não leva conteúdo: a tela bloqueada não revela o que chegou.
-export async function arrived() {
+export async function notify(tag, body, screen) {
   if (!on() || !document.hidden) return;
   const reg = await navigator.serviceWorker.getRegistration();
-  await reg?.showNotification('Azure Den', { body: 'Chegou um envio de outro aparelho', icon: 'icons/icon-192.png', tag: 'den-envio' });
+  await reg?.showNotification('Azure Den', { body, tag, data: screen, icon: 'icons/icon-192.png' });
 }

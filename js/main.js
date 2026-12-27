@@ -37,6 +37,13 @@ $('boot').addEventListener('click', endBoot);
 addEventListener('keydown', (e) => { if (document.body.classList.contains('booting') && !e.ctrlKey && !e.metaKey && !e.altKey) endBoot(); });
 
 /* Avisos */
+// Apps fora do ar: conferidos de hora em hora com o Den aberto (cada app no máximo a cada 6 h).
+function warnDown(down = []) {
+  if (!down.length) return;
+  alerts.notify('den-fora', 'Um dos seus apps está fora do ar', 'apps').catch(() => {});
+  toast(down.length === 1 ? `${down[0].name} está fora do ar` : `${down.length} apps fora do ar`, 'Ver', () => openScreen('apps'));
+}
+setInterval(() => gh.checkStatus().then(warnDown).catch(() => {}), 36e5);
 let toastTimer = 0;
 function toast(text, action, run) {
   const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer);
@@ -169,7 +176,7 @@ async function refresh(loud = false) {
     const r = await gh.refresh(loud);
     if (r.added?.length) toast(r.added.length === 1 ? `Projeto novo no catálogo: ${r.added[0].name}` : `${r.added.length} projetos novos no catálogo`, 'Ver apps', () => openScreen('apps'));
     else if (loud) toast('Catálogo em dia com o GitHub');
-    await gh.checkStatus(cat.items(), loud);
+    warnDown(await gh.checkStatus(cat.items(), loud));
   } catch (e) { if (loud) toast(!navigator.onLine ? 'Sem internet. O catálogo guardado continua aqui.' : e.message === 'limite' ? 'O GitHub limitou as consultas. Tente em uma hora.' : 'O GitHub não respondeu. O catálogo guardado continua aqui.'); }
 }
 
@@ -186,7 +193,12 @@ async function setupOffline() {
   if (!('serviceWorker' in navigator)) return;
   try {
     const had = !!navigator.serviceWorker.controller, reg = await navigator.serviceWorker.register('sw.js');
-    const offer = (sw) => toast('Nova versão disponível', 'Atualizar', () => sw.postMessage('activate'));
+    const offer = (sw) => {
+      alerts.notify('den-versao', 'Há uma versão nova do Den', 'ajustes').catch(() => {});
+      toast('Nova versão disponível', 'Atualizar', () => sw.postMessage('activate'));
+    };
+    // Com o Den parado aberto, procura versão nova de hora em hora.
+    setInterval(() => reg.update().catch(() => {}), 36e5);
     if (reg.waiting && had) offer(reg.waiting);
     reg.addEventListener('updatefound', () => { const sw = reg.installing; sw?.addEventListener('statechange', () => { if (sw.state === 'installed' && navigator.serviceWorker.controller) offer(sw); }); });
     let reloading = false;
@@ -211,8 +223,11 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-await acc.start(ringNow, () => { alerts.arrived().catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); });
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'abrir-arquivos') openScreen('arquivos'); });
+await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); }, (name) => {
+  alerts.notify('den-aparelho', 'Um aparelho novo entrou na sua conta', 'aparelhos').catch(() => {});
+  toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'));
+});
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) openScreen(e.data.open); });
 // Veio do menu Compartilhar do Android.
 if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());

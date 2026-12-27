@@ -115,7 +115,7 @@ export async function decide(inv, req, allow, role) {
   await call('pairDecide', { pairId: inv.pairId, key: req.key, allow, role, wrap: allow && role === 'dono' ? await seal(await derive(inv.secret, 'embrulho'), me.vault, 'cofre') : '' });
 }
 
-let waiting = null;
+let waiting = null, devicesAt = 0, onDevice = () => {};
 export async function join(text, name, kind) {
   const m = parseInvite(text); if (!m) throw new Refused('convite');
   const who = await newIdentity(), secret = unb64(m[2]);
@@ -265,8 +265,16 @@ export async function beat() {
     if (r.name !== me.name || r.role !== me.role) { me.name = r.name; me.role = r.role; await save(); changed(); }
     if (r.ring) onRing();
     if ((r.inbox || 0) > (me.inboxSeen || 0)) { me.inboxSeen = r.inbox; await save(); onInbox(); }
+    if (me.role === 'dono' && Date.now() - devicesAt > 10 * 60e3) await newcomers();
     if (me.role === 'dono' && (r.seq > me.cursor || newSummary() || Date.now() - (me.syncedAt || 0) > 5 * 60e3 || await apps.pending(me.apps || {}, digest))) await sync();
   } catch { /* tenta de novo no próximo ciclo */ }
+}
+// Aparelho que não estava na última conferência. A lista é pequena e lida a cada 10 minutos.
+async function newcomers() {
+  const list = await devices(), known = me.known;
+  devicesAt = Date.now();
+  me.known = list.map((d) => d.deviceId); await save();
+  for (const d of list) if (known && !known.includes(d.deviceId) && d.deviceId !== me.deviceId) onDevice(d.name);
 }
 /* Envios entre aparelhos */
 export const FILE_MAX = 25e6;
@@ -328,9 +336,9 @@ export async function rtcPoll(sid) {
   return answer ? dec.decode(await unseal(me.vault, answer, `rtc:${sid}:resposta`)) : '';
 }
 
-export async function start(ringer, arrived = () => {}) {
+export async function start(ringer, arrived = () => {}, joined = () => {}) {
   if (!enabled) return;
-  onRing = ringer; onInbox = arrived;
+  onRing = ringer; onInbox = arrived; onDevice = joined;
   try { me = (await store('readonly', (s) => s.get('me'))) || null; } catch { me = null; }
   changed();
   let timer = 0;

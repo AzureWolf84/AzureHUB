@@ -74,7 +74,7 @@ export const filesScreen = {
       video.hidden = !c.stream;
     }
     function drawAlerts() {
-      $('[data-alerts]').innerHTML = !alerts.supported ? '' : `<h3>Avisos</h3><p class="hint">Avisa que chegou um envio com o Den minimizado. Com o Den fechado, não há aviso.</p><div class="row"><button type="button" class="btn alt" data-do="a-toggle">${alerts.on() ? 'Desligar avisos' : 'Ligar avisos'}</button></div>`;
+      $('[data-alerts]').innerHTML = !alerts.supported ? '' : `<h3>Avisos</h3><p class="hint">Avisa sobre envio recebido, aparelho novo, app fora do ar e versão nova, com o Den minimizado. Com o Den fechado, não há aviso.</p><div class="row"><button type="button" class="btn alt" data-do="a-toggle">${alerts.on() ? 'Desligar avisos' : 'Ligar avisos'}</button></div>`;
     }
     const offCam = camera.onCamera(drawCamera);
     drawCamera(); drawAlerts();

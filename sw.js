@@ -1,6 +1,6 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.18.0`;
+const CACHE = `${PREFIX}1.19.0`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
 const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2',
   ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'direct', 'camera', 'alerts', 'vendor/qrcode'].map((n) => `./js/${n}.js`),
@@ -20,8 +20,9 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   e.waitUntil((async () => {
+    const screen = e.notification.data || 'arquivos';
     const [open] = (await self.clients.matchAll({ type: 'window' })).filter((c) => c.url.startsWith(self.registration.scope));
-    if (open) { await open.focus(); open.postMessage('abrir-arquivos'); } else await self.clients.openWindow('./index.html#arquivos');
+    if (open) { await open.focus(); open.postMessage({ open: screen }); } else await self.clients.openWindow(`./index.html#${screen}`);
   })());
 });
 self.addEventListener('message', (e) => { if (e.data === 'activate') self.skipWaiting(); });

@@ -134,10 +134,13 @@ export async function loadHistory(item) {
 export const canCheck = (i) => i.mode === 'app' && new URL(i.url).origin === location.origin;
 export async function checkStatus(list = items(), force = false) {
   const due = list.filter((i) => canCheck(i) && (force || Date.now() - (cached(`status:${i.id}`)?.at || 0) > 6 * 36e5));
-  if (!due.length || !navigator.onLine) return;
+  if (!due.length || !navigator.onLine) return [];
   const rows = await Promise.all(due.map(async (i) => {
     try { const r = await fetch(i.url, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(10000) }); return { id: `status:${i.id}`, ok: r.ok, code: r.status, at: Date.now() }; }
     catch { return navigator.onLine ? { id: `status:${i.id}`, ok: false, code: 0, at: Date.now() } : null; }
   }));
+  // Só conta quem caiu agora: quem já estava fora não avisa de novo.
+  const down = due.filter((i, n) => rows[n] && !rows[n].ok && cached(`status:${i.id}`)?.ok !== false);
   if (rows.some(Boolean)) await saveCache(...rows.filter(Boolean));
+  return down;
 }
