@@ -1,3 +1,4 @@
+import * as browser from './browser.js';
 import * as alerts from './alerts.js';
 import { drawScene } from './scene.js';
 import { wolfSvg } from './wolves.js';
@@ -209,6 +210,7 @@ async function setupOffline() {
 // Sobras do Azure HUB antigo: sessão do projeto desativado, sem uso no Den.
 function dropOldSession() { try { for (const k of Object.keys(localStorage)) if (k.startsWith('sb-kapfygnwwthhftfbaigx-')) localStorage.removeItem(k); } catch { /* sem acesso */ } }
 
+browser.start();
 lock.start();
 applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;

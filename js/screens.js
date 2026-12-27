@@ -1,3 +1,4 @@
+import { android, BROWSERS } from './browser.js';
 import { filesScreen } from './screens-files.js';
 import { WOLVES, wolfSvg } from './wolves.js';
 import { get, set } from './prefs.js';
@@ -10,7 +11,7 @@ import * as acc from './account.js';
 import * as lock from './lock.js';
 import { accountScreen } from './screens-account.js';
 
-export const VERSION = '1.19.0';
+export const VERSION = '1.20.0';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
@@ -50,6 +51,7 @@ const ajustes = {
     <div class="row"><button type="button" class="btn alt" id="replay">Ver abertura</button></div></section>
     <section><h3>Bloqueio por biometria</h3><p>Pede a digital, o rosto ou a senha da tela após 5 minutos fora do Den e sempre que abrir Prosperity ou GestaçãoCare. Vale só dentro do Den: quem abrir o app pelo endereço direto não passa por ele.</p>
     <p id="lock-state" role="status"></p><div class="row"><button type="button" class="btn alt" id="lock-toggle" hidden></button></div></section>
+    ${android ? `<section><h3>Navegador para abrir fora</h3><p>Vale para "Abrir no navegador" e para os links que saem do Den. O site não enxerga o que está instalado: escolha um que você tenha; sem ele, abre no atual. Cada navegador guarda dados próprios, então os apps aparecem lá sem os seus registros.</p><fieldset class="seg" aria-label="Navegador">${radios('browser', [['', 'O atual'], ...Object.entries(BROWSERS).map(([id, [name]]) => [id, name])])}</fieldset></section>` : ''}
     <section><h3>Resumo do dia</h3><p>Escolha quais apps mostram dados no início.</p><div class="row"><button type="button" class="btn alt" data-go="resumo">Escolher apps</button></div></section>
     <section><h3>Repositórios privados</h3><p>Inclui sozinho no catálogo os repositórios privados que têm o endereço do app no campo Website do GitHub. O token fica só neste aparelho e não entra no backup.</p>
     <p>No GitHub: Settings, Developer settings, Fine-grained tokens. Escolha All repositories e apenas a permissão Metadata, somente leitura. Os apps publicados no mesmo endereço do Den conseguem ler o que ele guarda, por isso não dê outras permissões.</p>
@@ -64,7 +66,7 @@ const ajustes = {
   wire(el, ctx) {
     el.addEventListener('change', (e) => {
       const { name, value } = e.target;
-      if (!['wolf', 'theme', 'intro'].includes(name)) return;
+      if (!['wolf', 'theme', 'intro', 'browser'].includes(name)) return;
       set(name, value);
       if (name === 'theme') applyTheme();
       if (name === 'wolf') ctx.paintWolves();

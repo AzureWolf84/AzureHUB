@@ -6,12 +6,13 @@ const RULES = {
   wolf: (v) => ['toca', 'guardiao', 'cacador'].includes(v),
   introDay: (v) => typeof v === 'string' && v.length <= 10,
   deviceName: (v) => typeof v === 'string' && v.length <= 40,
+  browser: (v) => ['', 'chrome', 'samsung', 'firefox', 'edge', 'brave', 'opera'].includes(v),
   view: (v) => ['cards', 'icons'].includes(v),
   favs: (v) => v === null || (Array.isArray(v) && v.length <= 10 && v.every((x) => typeof x === 'string')),
   day: (v) => v === null || (Array.isArray(v) && v.length <= 10 && v.every((x) => typeof x === 'string')),
   windows: (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
 };
-const DEFAULTS = { theme: 'auto', intro: 'always', wolf: 'toca', introDay: '', deviceName: '', view: 'cards', favs: null, day: null, windows: {} };
+const DEFAULTS = { theme: 'auto', intro: 'always', wolf: 'toca', introDay: '', deviceName: '', view: 'cards', browser: '', favs: null, day: null, windows: {} };
 
 // Um dado inválido volta ao padrão sem derrubar os demais.
 export function clean(raw) {

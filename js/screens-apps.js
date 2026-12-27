@@ -1,3 +1,4 @@
+import { android, BROWSERS, chosen, intent } from './browser.js';
 import * as lock from './lock.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
@@ -171,12 +172,12 @@ export const formScreen = (slug) => {
 const queries = new Map();   // ação pedida para a próxima abertura do app
 export const askNext = (slug, query) => queries.set(slug, query);
 export const withQuery = (url, query) => { const u = new URL(url); for (const [k, v] of Object.entries(query || {})) u.searchParams.set(k, v); return u.href; };
-const android = /Android/i.test(navigator.userAgent);
-const intent = (url, pkg) => `intent://${url.replace(/^https:\/\//, '')}#Intent;scheme=https;package=${pkg};end`;
+// Com um navegador escolhido nos Ajustes, o menu oferece só ele; sem escolha, os dois de sempre.
+const awayItems = (url) => (!android ? '' : (chosen() ? [chosen()] : [BROWSERS.chrome, BROWSERS.samsung]).map(([name, pkg]) => `<a role="menuitem" href="${esc(intent(url, pkg))}">Abrir no ${name}</a>`).join(''));
 export const appScreen = (slug) => {
   const i = cat.bySlugOf(slug); if (!i || i.mode !== 'app') return null;
   const embed = canEmbed(i);
-  const menu = `<div class="menu" role="menu" hidden><a role="menuitem" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a>${android ? `<a role="menuitem" href="${esc(intent(i.url, 'com.android.chrome'))}">Abrir no Chrome</a><a role="menuitem" href="${esc(intent(i.url, 'com.sec.android.app.sbrowser'))}">Abrir no Samsung Internet</a>` : ''}<button type="button" role="menuitem" data-copy>Copiar endereço</button>${embed ? '<button type="button" role="menuitem" data-reload>Recarregar o app</button>' : ''}<button type="button" role="menuitem" data-open-ficha="${esc(slug)}">Ver ficha</button><p>Cada navegador guarda dados próprios. Aberto em outro, o app aparece sem os seus registros.</p></div>`;
+  const menu = `<div class="menu" role="menu" hidden><a role="menuitem" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a>${awayItems(i.url)}<button type="button" role="menuitem" data-copy>Copiar endereço</button>${embed ? '<button type="button" role="menuitem" data-reload>Recarregar o app</button>' : ''}<button type="button" role="menuitem" data-open-ficha="${esc(slug)}">Ver ficha</button><p>Cada navegador guarda dados próprios. Aberto em outro, o app aparece sem os seus registros.</p></div>`;
   return {
     app: true, title: i.name, short: i.short, icon: iconOf(i), size: i.wide ? [1040, 680] : [480, 680],
     tools: `<button type="button" data-more aria-label="Mais opções" title="Mais opções" aria-haspopup="menu" aria-expanded="false">${ICONS.more}</button>${embed ? `<button type="button" data-full aria-label="Tela cheia" title="Tela cheia">${ICONS.full}</button>` : ''}`,
