@@ -4,6 +4,8 @@ import * as direct from './direct.js';
 import * as camera from './camera.js';
 import * as alerts from './alerts.js';
 import { esc } from './catalog.js';
+import * as files from './files.js';
+import { mine } from './screens-mine.js';
 
 const BOX = 'den-compartilhado';
 const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -23,8 +25,7 @@ async function takeShared() {
   return out.text || out.files.length ? out : null;
 }
 
-export const filesScreen = {
-  html: () => '<div data-files></div>',
+const transfers = {
   wire(el, ctx) {
     const root = el.querySelector('[data-files]');
     const me = acc.info();
@@ -52,7 +53,7 @@ export const filesScreen = {
 
     function draw() {
       const html = items.map((d) => `<li class="device">${thumb(d)}<div><b>${esc(d.kind === 'arquivo' ? d.name : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
-        <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
+        <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button><button type="button" class="btn alt small" data-do="keep" data-id="${d.id}">Guardar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
       if (html !== last) { last = html; $('[data-list]').innerHTML = html; }
     }
     async function load() {
@@ -104,7 +105,7 @@ export const filesScreen = {
         const live = direct.jobs.get(k.id);
         if (live && live.state === 'recebendo') continue;
         rows.push(`<li class="device"><div><b>${esc(k.name)}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
-          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
+          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${k.whole ? button('j-keep', k.id, 'Guardar') : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
       }
       const html = rows.join('');
       if (html !== lastJobs) { lastJobs = html; $('[data-jobs]').innerHTML = html; $('[data-direct]').hidden = !html; }
@@ -154,6 +155,8 @@ export const filesScreen = {
         else if (what === 'j-retry') direct.retry(b.dataset.id);
         else if (what === 'j-cancel') direct.cancel(b.dataset.id);
         else if (what === 'j-save') await saveStored(kept.find((x) => x.id === b.dataset.id));
+        else if (what === 'j-keep') { const item = kept.find((x) => x.id === b.dataset.id); await files.add('', item.name, await direct.assemble(item)); dispatchEvent(new Event('den-files')); ctx.toast('Guardado em Meus arquivos'); }
+        else if (what === 'keep') { await files.add('', d.name, await acc.fetchDrop(d)); await acc.ackDrop(d.id); dispatchEvent(new Event('den-files')); ctx.toast('Guardado em Meus arquivos'); }
         else if (what === 'c-share') {
           if (!to) ctx.toast('Escolha um aparelho em Para'); else camera.share(to, $('[data-to]').selectedOptions[0].textContent, facing);
         }
@@ -187,5 +190,21 @@ export const filesScreen = {
     })();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
     return () => { alive = false; offCam(); camera.stop(); for (const id of [...views.keys()]) hide(id); off(); clearTimeout(listener); clearInterval(timer); };
+  },
+};
+
+// Duas abas na mesma tela. Os envios continuam ativos mesmo com a outra aba à vista.
+export const filesScreen = {
+  html: () => `<div class="seg tabs" role="group" aria-label="Arquivos"><button type="button" class="btn small" data-tab="envios" aria-pressed="true">Envios</button><button type="button" class="btn small alt" data-tab="meus" aria-pressed="false">Meus arquivos</button></div><div data-files></div><div data-mine class="mine" hidden></div>`,
+  wire(el, ctx) {
+    const offSend = transfers.wire(el, ctx), offMine = mine(el.querySelector('[data-mine]'), ctx);
+    const show = (tab) => {
+      el.querySelector('[data-files]').hidden = tab !== 'envios'; el.querySelector('[data-mine]').hidden = tab !== 'meus';
+      for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('alt', !on); }
+    };
+    el.querySelector('.tabs').addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]')?.dataset.tab; if (tab) show(tab); });
+    // Sem conta de dono não há envio: abre direto nos arquivos do aparelho.
+    if (acc.info()?.role !== 'dono' && !location.search.includes('compartilhado')) show('meus');
+    return () => { offSend?.(); offMine(); };
   },
 };

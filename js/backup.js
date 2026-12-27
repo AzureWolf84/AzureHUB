@@ -13,6 +13,7 @@ export const APPS = [
   { id: 'gestacao', name: 'GestaçãoCare (dados de saúde)', dbs: ['GestacaoCareDB'], ls: starts('GestacaoCareDB_') },
   { id: 'racing', name: 'Racing 2D', dbs: [], ls: (k) => k === 'r2save' || k === 'r2best' },
   { id: 'warrior', name: 'World Warrior', dbs: [], ls: starts('ww16_') },
+  { id: 'arquivos', name: 'Meus arquivos do Den', dbs: ['azure-den-arquivos'], ls: () => false, count: 'nodes' },
   { id: 'den', name: 'Azure Den (catálogo e preferências)', dbs: ['azure-den'], ls: (k) => k.startsWith('azure-den.') && !k.startsWith('azure-den.lock.'), skipStores: ['cache'] },
 ];
 const byId = new Map(APPS.map((a) => [a.id, a]));
@@ -63,7 +64,7 @@ export async function snapshot(ids) {
   }
   return apps;
 }
-export const countOf = (a) => a.dbs.reduce((n, d) => n + d.stores.reduce((m, s) => m + s.values.length, 0), 0) + Object.keys(a.ls).length;
+export const countOf = (a) => { const only = APPS.find((x) => x.id === a.id)?.count; return a.dbs.reduce((n, d) => n + d.stores.reduce((m, s) => m + (only && s.name !== only ? 0 : s.values.length), 0), 0) + Object.keys(a.ls).length; };
 
 /* Conversão para texto + blocos binários (fotos e anexos não viram base64) */
 const VIEWS = { Uint8Array, Uint8ClampedArray, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array, Float64Array, BigInt64Array, BigUint64Array, DataView };

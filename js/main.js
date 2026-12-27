@@ -21,6 +21,7 @@ import { applyTheme } from './theme.js';
 import * as wm from './windows.js';
 import * as shell from './shell.js';
 import * as home from './home.js';
+import * as files from './files.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -239,6 +240,8 @@ navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) 
 if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
+// Lixeira de arquivos: o que passou de 30 dias sai de vez.
+files.purge().catch(() => {});
 addEventListener('online', () => refresh());
 // App instalado costuma ficar aberto em segundo plano: confere de novo ao voltar e a cada meia hora (o cache de 30 min protege o limite do GitHub).
 const recheck = () => { if (!document.hidden && navigator.onLine) refresh(); };
