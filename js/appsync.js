@@ -4,24 +4,59 @@ export const SYNC_APPS = {
   tarefas: { name: 'Tarefas', db: 'tarefas-app', channel: 'tarefas-app', stores: ['tasks', 'categories', 'notes', 'taskTemplates'],
     // Só nestas a exclusão definitiva é repassada. Tarefas e notas têm lixeira (deletedAt), que já viaja no item.
     hard: ['categories', 'taskTemplates'], copyOnConflict: ['notes'] },
+  // A Garagem guarda tudo num documento só; cada registro vai separado. Exclusões não são repassadas.
+  garagem: { name: 'Garagem', doc: 'civicGarageData_v1', channel: 'garagem-familia-sync', hard: [], copyOnConflict: [],
+    stores: ['vehicles', 'maintenance', 'fuel', 'expenses', 'plannedServices', 'odometers', 'recurring', 'checklist', 'readings', 'timedRuns'],
+    hint: 'Fotos, anexos, documentos, músicas e ajustes ficam em cada aparelho. Exclusão: apague nos dois.' },
 };
+// Referências a arquivos: só existem no aparelho de origem.
+const LOCAL_FIELDS = ['photoBlobId', 'photoDataUrl', 'attachments'];
 // Item grande vai comprimido e em partes, em quantos envios precisar (teto: cerca de 10 MB já comprimido).
 const MAX = 140000, MAX_PARTS = 100, PER_CALL = 10, MAX_GONE = 5, FORMAT = 2;
 const enc = new TextEncoder();
 const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 const done = (tx) => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onabort = tx.onerror = () => no(tx.error || new Error('Gravação interrompida')); });
 
+/* Acesso aos dados de um app. Nunca cria o que o app ainda não criou. */
 async function openApp(app) {
-  // Nunca cria o banco: a estrutura é do próprio app.
+  if (app.doc) return openDoc(app);
   if (!(await indexedDB.databases()).some((d) => d.name === app.db)) return null;
   const db = await req(indexedDB.open(app.db));
   db.onversionchange = () => db.close();
-  if (app.stores.every((s) => db.objectStoreNames.contains(s))) return db;
-  db.close(); return null;
+  if (!app.stores.every((s) => db.objectStoreNames.contains(s))) { db.close(); return null; }
+  const write = (store, fn) => { const tx = db.transaction(store, 'readwrite'); fn(tx.objectStore(store)); return done(tx); };
+  return {
+    rows: async (s) => req(db.transaction(s).objectStore(s).getAll()),
+    put: (s, v) => write(s, (os) => os.put(v)),
+    del: (s, id) => write(s, (os) => os.delete(id)),
+    close: () => db.close(),
+    changed: () => { if (app.channel && 'BroadcastChannel' in globalThis) { const c = new BroadcastChannel(app.channel); c.postMessage('changed'); c.close(); } },
+  };
+}
+const shared = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => !LOCAL_FIELDS.includes(k)));
+function openDoc(app) {
+  const load = () => { try { const d = JSON.parse(localStorage.getItem(app.doc)); return d?.schemaVersion === 1 && Array.isArray(d.vehicles) ? d : null; } catch { return null; } };
+  if (!load()) return null;
+  const rev = `${app.doc}_rev`;
+  return {
+    rows: async (s) => (load()?.[s] || []).filter((v) => v && typeof v === 'object').map(shared),
+    // Relê na hora de gravar: o app aberto pode ter salvado algo no meio. O número de revisão faz ele recarregar.
+    put: async (s, v) => {
+      const d = load(); if (!d) throw new Error('dados ilegíveis');
+      const list = Array.isArray(d[s]) ? d[s] : (d[s] = []), i = list.findIndex((x) => x?.id === v.id);
+      const kept = i < 0 ? {} : Object.fromEntries(Object.entries(list[i]).filter(([k]) => LOCAL_FIELDS.includes(k)));
+      if (i < 0) list.push({ ...v }); else list[i] = { ...v, ...kept };
+      localStorage.setItem(app.doc, JSON.stringify(d));
+      localStorage.setItem(rev, String((Number(localStorage.getItem(rev)) || 0) + 1));
+    },
+    del: async () => {},
+    close: () => {},
+    changed: () => { if ('BroadcastChannel' in globalThis) { const c = new BroadcastChannel(app.channel); c.postMessage({ rev: Number(localStorage.getItem(rev)) }); c.close(); } },
+  };
 }
 async function readAll(db, app, digest) {
   const out = new Map();
-  for (const s of app.stores) for (const v of await req(db.transaction(s).objectStore(s).getAll())) {
+  for (const s of app.stores) for (const v of await db.rows(s)) {
     if (typeof v?.id !== 'string' || v.id.length > 80) continue;
     const text = JSON.stringify(v);
     out.set(`${s}:${v.id}`, { value: v, text, hash: await digest(text) });
@@ -46,8 +81,6 @@ async function rowsOf(prefix, k, x, tools) {
   rows.push(await one(prefix + k, JSON.stringify({ $partes: n, h: x.hash }))); // por último: só vale com todas as partes lá
   return rows;
 }
-const write = (db, store, fn) => { const tx = db.transaction(store, 'readwrite'); fn(tx.objectStore(store)); return done(tx); };
-
 /* Há algo aqui ainda não enviado? */
 export async function pending(state, digest) {
   for (const [id, app] of Object.entries(SYNC_APPS)) {
@@ -123,7 +156,7 @@ export async function run(state, tools) {
     } finally {
       db.close();
       // O app aberto relê a tela.
-      if (changed && app.channel && 'BroadcastChannel' in globalThis) { const c = new BroadcastChannel(app.channel); c.postMessage('changed'); c.close(); }
+      if (changed) db.changed();
     }
   }
 }
@@ -135,7 +168,7 @@ async function merge(db, app, st, local, row, k, tools, parts) {
   const edited = mine && st.synced[k] !== undefined && st.synced[k] !== mine.hash;
   if (row.deleted) {
     if (!app.hard.includes(store) || !mine || edited) return false;
-    await write(db, store, (s) => s.delete(rid)); local.delete(k); delete st.synced[k]; return true;
+    await db.del(store, rid); local.delete(k); delete st.synced[k]; return true;
   }
   let value, text;
   try {
@@ -162,11 +195,11 @@ async function merge(db, app, st, local, row, k, tools, parts) {
   if (conflict && app.copyOnConflict.includes(store)) {
     const loser = keepMine ? value : mine.value;
     const copy = { ...loser, id: `${rid.slice(0, 60)}-c${(await tools.digest(JSON.stringify(loser))).slice(0, 8)}`, title: `${loser.title || 'Nota'} (conflito)`.slice(0, 120), taskId: null };
-    await write(db, store, (s) => s.put(copy));
+    await db.put(store, copy);
   }
   // Se o daqui vence, fica marcado como alterado e é enviado logo abaixo.
   st.synced[k] = hash;
   if (keepMine) return conflict && app.copyOnConflict.includes(store);
-  await write(db, store, (s) => s.put(value)); local.set(k, { value, text, hash });
+  await db.put(store, value); local.set(k, { value, text, hash });
   return true;
 }

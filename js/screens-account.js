@@ -41,7 +41,7 @@ export function accountScreen(kind) {
         const url = `${location.origin}${location.pathname}#par=${inv.code}`;
         return `<div class="invite">${qrSvg(url)}<p>Vale por 2 minutos e um único aparelho.</p><div class="row"><button type="button" class="btn alt" data-do="copy">Copiar convite</button><button type="button" class="btn alt" data-do="close">Fechar</button></div></div>`;
       }
-      const appRows = (me) => Object.entries(SYNC_APPS).map(([id, a]) => { const st = me.apps[id]; return `<li><label class="check"><input type="checkbox" data-appsync="${id}" ${st ? 'checked' : ''}><span>${esc(a.name)}${st?.count !== undefined ? ` (${st.count} itens)` : ''}</span></label>${st?.note ? `<p class="hint">${esc(st.note)}</p>` : ''}</li>`; }).join('');
+      const appRows = (me) => Object.entries(SYNC_APPS).map(([id, a]) => { const st = me.apps[id]; return `<li><label class="check"><input type="checkbox" data-appsync="${id}" ${st ? 'checked' : ''}><span>${esc(a.name)}${st?.count !== undefined ? ` (${st.count} itens)` : ''}</span></label>${a.hint ? `<p class="hint">${esc(a.hint)}</p>` : ''}${st?.note ? `<p class="hint">${esc(st.note)}</p>` : ''}</li>`; }).join('');
       function inside(me) {
         if (me.recovery) return `<section><h3>Guarde o código de recuperação</h3><p>Ele aparece só agora. Sem ele e sem nenhum aparelho conectado, os dados da conta não voltam.</p><p class="code long" data-code>${me.recovery}</p><div class="row"><button type="button" class="btn alt" data-do="copy-code">Copiar</button><button type="button" class="btn" data-do="seen">Já guardei</button></div></section>`;
         const owner = me.role === 'dono';
