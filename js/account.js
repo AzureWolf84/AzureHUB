@@ -50,7 +50,7 @@ async function newIdentity() {
 export class Refused extends Error { constructor(code) { super(code); this.code = code; } }
 export const WHY = {
   'sem-codigo': 'O servidor ainda não tem o código de criação (DEN_SETUP_CODE).', 'ja-existe': 'A conta já existe. Entre por convite ou pelo código de recuperação.',
-  codigo: 'Código incorreto.', convite: 'Convite vencido ou já usado. Gere outro.', recusado: 'O pedido foi recusado.', limite: 'Limite atingido.', grande: 'Um item é grande demais para sincronizar.',
+  cheio: 'O espaço de envios está cheio. Apague itens da lista.', cota: 'O limite gratuito de arquivos deste mês acabou.', sumiu: 'Esse item não está mais disponível.', codigo: 'Código incorreto.', convite: 'Convite vencido ou já usado. Gere outro.', recusado: 'O pedido foi recusado.', limite: 'Limite atingido.', grande: 'Um item é grande demais para sincronizar.',
   relogio: 'O relógio deste aparelho está errado. Acerte a data e a hora.', removido: 'Este aparelho foi removido da conta.', negado: 'Este aparelho não tem essa permissão.', rede: 'Sem resposta do servidor.',
 };
 export const why = (e) => WHY[e?.code] || 'Não foi possível concluir.';
@@ -254,7 +254,7 @@ export function sync() {
 
 /* Presença: a cada 30 s com o Den à vista. */
 const newSummary = () => me.daySync.some((id) => { try { return JSON.parse(lsGet(RESUMO + id)).em > (me.daySent?.[id] || 0); } catch { return false; } });
-let onRing = () => {};
+let onRing = () => {}, onInbox = () => {};
 export async function beat() {
   if (!me || me.state !== 'on' || document.hidden || !navigator.onLine) return;
   let battery = '';
@@ -263,12 +263,47 @@ export async function beat() {
     const r = await call('beat', { battery, net: navigator.connection?.effectiveType || '' });
     if (r.name !== me.name || r.role !== me.role) { me.name = r.name; me.role = r.role; await save(); changed(); }
     if (r.ring) onRing();
+    if ((r.inbox || 0) > (me.inboxSeen || 0)) { me.inboxSeen = r.inbox; await save(); onInbox(); }
     if (me.role === 'dono' && (r.seq > me.cursor || newSummary() || Date.now() - (me.syncedAt || 0) > 5 * 60e3 || await apps.pending(me.apps || {}, digest))) await sync();
   } catch { /* tenta de novo no próximo ciclo */ }
 }
-export async function start(ringer) {
+/* Envios entre aparelhos */
+export const FILE_MAX = 25e6;
+export async function sendText(text, to) {
+  const id = hex(random(16));
+  await call('dropSend', { id, to, kind: 'texto', data: await seal(me.vault, enc.encode(JSON.stringify({ text })), `drop:${id}`) });
+}
+export async function sendFile(file, to) {
+  if (file.size > FILE_MAX) throw new Refused('grande');
+  const id = hex(random(16)), iv = random(12);
+  const key = await aes(me.vault);
+  const sealed = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`drop:${id}:file`) }, key, await file.arrayBuffer());
+  const body = new Blob([iv, sealed]);
+  const { url } = await call('dropUpload', { size: body.size });
+  let stored;
+  try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }); if (!r.ok) throw new Error('falha'); stored = await r.json(); } catch { throw new Refused('rede'); }
+  await call('dropSend', { id, to, kind: 'arquivo', file: stored.storageId, data: await seal(me.vault, enc.encode(JSON.stringify({ name: file.name.slice(0, 180), type: file.type.slice(0, 80), size: file.size })), `drop:${id}`) });
+}
+export async function listDrops() {
+  const out = [];
+  for (const d of (await call('dropList')).list) {
+    try { out.push({ ...d, ...JSON.parse(dec.decode(await unseal(me.vault, d.data, `drop:${d.id}`))), size: d.size, mine: d.from === me.deviceId }); } catch { /* ilegível: não mostra */ }
+  }
+  return out;
+}
+export async function fetchDrop(d) {
+  const { url } = await call('dropGet', { id: d.id });
+  let bytes;
+  try { const r = await fetch(url); if (!r.ok) throw new Error('falha'); bytes = new Uint8Array(await r.arrayBuffer()); } catch { throw new Refused('rede'); }
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.subarray(0, 12), additionalData: enc.encode(`drop:${d.id}:file`) }, await aes(me.vault), bytes.subarray(12));
+  return new Blob([plain], { type: d.type || 'application/octet-stream' });
+}
+export const ackDrop = (id) => call('dropAck', { id });
+export const deleteDrop = (id) => call('dropDelete', { id });
+
+export async function start(ringer, arrived = () => {}) {
   if (!enabled) return;
-  onRing = ringer;
+  onRing = ringer; onInbox = arrived;
   try { me = (await store('readonly', (s) => s.get('me'))) || null; } catch { me = null; }
   changed();
   let timer = 0;

@@ -210,7 +210,9 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-await acc.start(ringNow);
+await acc.start(ringNow, () => { if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); });
+// Veio do menu Compartilhar do Android.
+if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
 addEventListener('online', () => refresh());

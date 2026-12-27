@@ -1,9 +1,9 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.14.0`;
+const CACHE = `${PREFIX}1.15.0`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
 const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2',
-  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'vendor/qrcode'].map((n) => `./js/${n}.js`),
+  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'vendor/qrcode'].map((n) => `./js/${n}.js`),
   ...['icon-180', 'icon-192', 'icon-512', 'icon-maskable-512'].map((n) => `./icons/${n}.png`),
   ...['ponto', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'racing', 'warrior'].flatMap((n) => [`./icons/apps/${n}.webp`, `./shots/${n}.webp`]), './shots/gestacao.webp', './icons/apps/salao.webp'];
 
@@ -18,8 +18,21 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 self.addEventListener('message', (e) => { if (e.data === 'activate') self.skipWaiting(); });
+// Menu Compartilhar do Android: guarda o que chegou até a tela Arquivos ler.
+async function receiveShare(request) {
+  try {
+    const form = await request.formData(), box = await caches.open('den-compartilhado');
+    for (const k of await box.keys()) await box.delete(k);
+    const text = [form.get('title'), form.get('text'), form.get('url')].filter(Boolean).join('\n').slice(0, 8000);
+    if (text) await box.put('./compartilhado/texto', new Response(text));
+    let i = 0;
+    for (const f of form.getAll('files').slice(0, 5)) if (f?.size) await box.put(`./compartilhado/arquivo-${i++}`, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream', 'X-Nome': encodeURIComponent(f.name) } }));
+  } catch { /* abre o Den mesmo assim */ }
+  return Response.redirect('./index.html?compartilhado=1', 303);
+}
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url), scope = new URL(self.registration.scope);
+  if (e.request.method === 'POST' && url.pathname === `${scope.pathname}compartilhar`) { e.respondWith(receiveShare(e.request)); return; }
   if (e.request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

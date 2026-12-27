@@ -1,3 +1,4 @@
+import { filesScreen } from './screens-files.js';
 import { WOLVES, wolfSvg } from './wolves.js';
 import { get, set } from './prefs.js';
 import { ICONS } from './icons.js';
@@ -9,7 +10,7 @@ import * as acc from './account.js';
 import * as lock from './lock.js';
 import { accountScreen } from './screens-account.js';
 
-export const VERSION = '1.14.0';
+export const VERSION = '1.15.0';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
@@ -121,7 +122,7 @@ const ajustes = {
 
 export const SCREENS = {
   apps: appsScreen,
-  arquivos: { title: 'Arquivos', size: [560, 380], html: () => soon('arquivos', 'Enviar entre seus aparelhos', 'A transferência entra na etapa 5, depois da conexão dos aparelhos. Até lá, nenhum arquivo sai deste aparelho.') },
+  arquivos: { title: 'Arquivos', size: [600, 560], ...filesScreen },
   aparelhos: { title: 'Aparelhos', size: [600, 560], ...aparelhos },
   backup: backupScreen,
   ajustes: { title: 'Ajustes', size: [680, 600], ...ajustes },

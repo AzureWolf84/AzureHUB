@@ -5,6 +5,8 @@ import { action, internalMutation, internalQuery } from './_generated/server.js'
 import { internal } from './_generated/api.js';
 
 const WINDOW = 5 * 60e3, PAIR_TTL = 2 * 60e3;
+// Envios: arquivo até 25 MB (mais o cabeçalho da cifra), 200 MB guardados e 700 MB baixados por mês (plano gratuito).
+const DROP = { file: 25e6 + 64, stored: 200e6, month: 700e6, count: 50, data: 40000, textTtl: 7 * 864e5, fileTtl: 864e5 };
 const LIMIT = { devices: 12, records: 2000, data: 200000, batch: 20, pull: 50, audit: 500 };
 // Operações de quem ainda não é aparelho da conta: a chave vem no pedido e prova a posse dela.
 // Resumo (SHA-256) do código de criação, aleatório e longo. Só vale enquanto não existe conta.
@@ -58,6 +60,26 @@ async function addDevice(ctx, { deviceId, key, name, kind, role }) {
   return true;
 }
 
+const month = () => new Date().toISOString().slice(0, 7);
+const liveDrops = (ctx) => ctx.db.query('drops').withIndex('by_expires', (q) => q.gt('expires', Date.now())).take(DROP.count + 1);
+const dropOf = (ctx, id) => ctx.db.query('drops').withIndex('by_drop', (q) => q.eq('id', String(id))).unique();
+const visible = (d, me) => d && d.expires > Date.now() && (d.from === me.deviceId || d.to === '' || d.to === me.deviceId);
+async function dropErase(ctx, d) {
+  if (d.file) await ctx.storage.delete(d.file);
+  await ctx.db.delete(d._id);
+}
+// Envio e recebimento contam no mesmo teto mensal.
+async function charge(ctx, bytes) {
+  const row = await ctx.db.query('usage').first(), used = row?.month === month() ? row.bytes : 0;
+  if (used + bytes > DROP.month) return false;
+  const next = { month: month(), bytes: used + bytes };
+  if (row) await ctx.db.replace(row._id, next); else await ctx.db.insert('usage', next);
+  return true;
+}
+async function expire(ctx) {
+  for (const d of await ctx.db.query('drops').withIndex('by_expires', (q) => q.lte('expires', Date.now())).take(20)) await dropErase(ctx, d);
+}
+
 const OPS = {
   async create(ctx, b, { deviceId, key }) {
     if (await account(ctx)) return fail('ja-existe');
@@ -90,7 +112,9 @@ const OPS = {
   },
   async beat(ctx, b, { me, acc }) {
     await ctx.db.patch(me._id, { lastSeen: Date.now(), battery: str(b.battery, 30) ?? me.battery, net: str(b.net, 20) ?? me.net, ring: 0 });
-    return { role: me.role, name: me.name, ring: me.ring > Date.now() - 2 * 60e3, seq: me.role === 'dono' ? acc.seq : 0 };
+    // Marcador do último envio para este aparelho: não lê a lista a cada 30 s.
+    const inbox = me.role === 'dono' && acc.dropFrom !== me.deviceId && (!acc.dropTo || acc.dropTo === me.deviceId) ? acc.dropAt || 0 : 0;
+    return { role: me.role, name: me.name, ring: me.ring > Date.now() - 2 * 60e3, seq: me.role === 'dono' ? acc.seq : 0, inbox };
   },
   async devices(ctx, b, { me }) {
     const all = me.role === 'dono' ? await ctx.db.query('devices').take(LIMIT.devices) : [me];
@@ -166,11 +190,83 @@ const OPS = {
     await ctx.db.patch(acc._id, { seq, count });
     return { seqs: out, seq };
   },
+  async dropUpload(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    await expire(ctx);
+    const live = await liveDrops(ctx);
+    if (!(b.size > 0) || b.size > DROP.file) return fail('grande');
+    if (live.length >= DROP.count || live.reduce((n, d) => n + d.size, 0) + b.size > DROP.stored) return fail('cheio');
+    return { url: await ctx.storage.generateUploadUrl() };
+  },
+  async dropSend(ctx, b, { me, acc }) {
+    if (me.role !== 'dono') return fail('negado');
+    await expire(ctx);
+    const to = str(b.to, 64), data = str(b.data, DROP.data, 1);
+    if (!str(b.id, 32, 32) || to === null || !data || !['texto', 'arquivo'].includes(b.kind)) return fail('pedido');
+    if (await dropOf(ctx, b.id)) return fail('repetido');
+    if (to && !(await deviceOf(ctx, to))) return fail('pedido');
+    const live = await liveDrops(ctx);
+    if (live.length >= DROP.count) return fail('cheio');
+    let file = '', size = 0;
+    if (b.kind === 'arquivo') {
+      // O tamanho que vale é o do que de fato foi guardado.
+      const fileId = ctx.db.system.normalizeId('_storage', String(b.file));
+      const meta = fileId && await ctx.db.system.get(fileId);
+      if (!meta || await ctx.db.query('drops').withIndex('by_file', (q) => q.eq('file', fileId)).first()) return fail('pedido');
+      if (meta.size > DROP.file || live.reduce((n, d) => n + d.size, 0) + meta.size > DROP.stored) { await ctx.storage.delete(fileId); return fail('cheio'); }
+      if (!(await charge(ctx, meta.size))) { await ctx.storage.delete(fileId); return fail('cota'); }
+      file = fileId; size = meta.size;
+    }
+    const at = Date.now();
+    await ctx.db.insert('drops', { id: b.id, from: me.deviceId, fromName: me.name, to, kind: b.kind, data, file, size, at, expires: at + (file ? DROP.fileTtl : DROP.textTtl), got: [] });
+    await ctx.db.patch(acc._id, { dropAt: at, dropFrom: me.deviceId, dropTo: to });
+    await log(ctx, me.name, file ? 'Enviou um arquivo' : 'Enviou um texto');
+    return {};
+  },
+  async dropList(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    await expire(ctx);
+    const list = (await liveDrops(ctx)).filter((d) => visible(d, me)).sort((a, c) => c.at - a.at);
+    return { list: list.map((d) => ({ id: d.id, from: d.from, fromName: d.fromName, to: d.to, kind: d.kind, data: d.data, size: d.size, at: d.at, expires: d.expires, got: d.got })) };
+  },
+  async dropGet(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    const d = await dropOf(ctx, b.id);
+    if (!visible(d, me) || !d.file) return fail('sumiu');
+    if (!(await charge(ctx, d.size))) return fail('cota');
+    return { url: await ctx.storage.getUrl(d.file) };
+  },
+  async dropAck(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    const d = await dropOf(ctx, b.id);
+    if (!visible(d, me) || d.from === me.deviceId || d.got.includes(me.deviceId)) return {};
+    // Arquivo com destino único sai do servidor assim que chega.
+    if (d.file && d.to === me.deviceId) await dropErase(ctx, d);
+    else await ctx.db.patch(d._id, { got: [...d.got, me.deviceId] });
+    return {};
+  },
+  async dropDelete(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    const d = await dropOf(ctx, b.id);
+    if (d) await dropErase(ctx, d);
+    return {};
+  },
   async history(ctx, b, { me }) {
     if (me.role !== 'dono') return fail('negado');
     return { list: (await ctx.db.query('audit').withIndex('by_at').order('desc').take(30)).map((r) => ({ at: r.at, who: r.who, what: r.what })) };
   },
 };
+
+// De hora em hora: apaga o que venceu e o que subiu e nunca virou envio.
+export const sweep = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    await expire(ctx);
+    for (const f of await ctx.db.system.query('_storage').take(100)) {
+      if (f._creationTime < Date.now() - 36e5 && !(await ctx.db.query('drops').withIndex('by_file', (q) => q.eq('file', f._id)).first())) await ctx.storage.delete(f._id);
+    }
+  },
+});
 
 export const run = internalMutation({
   args: { op: v.string(), deviceId: v.string(), nonce: v.string(), body: v.string(), key: v.string() },
