@@ -7,6 +7,8 @@ import { internal } from './_generated/api.js';
 const WINDOW = 5 * 60e3, PAIR_TTL = 2 * 60e3;
 const LIMIT = { devices: 12, records: 2000, data: 200000, batch: 20, pull: 50, audit: 500 };
 // Operações de quem ainda não é aparelho da conta: a chave vem no pedido e prova a posse dela.
+// Resumo (SHA-256) do código de criação, aleatório e longo. Só vale enquanto não existe conta.
+const SETUP_HASH = 'b31f86f4d52ae17be257acd1ff3ca90905547e2afb6a2ff8712aaf9f1bb0bb20';
 const OPEN = new Set(['create', 'join', 'joinPoll', 'recover']);
 
 const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
@@ -31,7 +33,7 @@ export const call = action({
     const key = OPEN.has(a.op) ? a.key : await ctx.runQuery(internal.den.keyOf, { deviceId: a.deviceId });
     if (!key) return fail(OPEN.has(a.op) ? 'pedido' : 'removido');
     if (!(await verify(key, a.sig, [a.op, a.deviceId, a.ts, a.nonce, a.body].join('\n')))) return fail('assinatura');
-    return await ctx.runMutation(internal.den.run, { op: a.op, deviceId: a.deviceId, nonce: a.nonce, body: a.body, key, setup: process.env.DEN_SETUP_CODE || '' });
+    return await ctx.runMutation(internal.den.run, { op: a.op, deviceId: a.deviceId, nonce: a.nonce, body: a.body, key });
   },
 });
 
@@ -57,10 +59,9 @@ async function addDevice(ctx, { deviceId, key, name, kind, role }) {
 }
 
 const OPS = {
-  async create(ctx, b, { deviceId, key, setup }) {
-    if (setup.length < 12) return fail('sem-codigo');
+  async create(ctx, b, { deviceId, key }) {
     if (await account(ctx)) return fail('ja-existe');
-    if (!same(await sha(String(b.setup)), await sha(setup))) return fail('codigo');
+    if (!same(await sha(String(b.setup).trim().toLowerCase()), SETUP_HASH)) return fail('codigo');
     if (!str(b.proof, 100, 40) || !str(b.wrap, 400, 20)) return fail('pedido');
     await ctx.db.insert('account', { recoveryHash: await sha(b.proof), recoveryWrap: b.wrap, seq: 0, count: 0, createdAt: Date.now() });
     await addDevice(ctx, { deviceId, key, name: b.name, kind: b.kind, role: 'dono' });
@@ -172,7 +173,7 @@ const OPS = {
 };
 
 export const run = internalMutation({
-  args: { op: v.string(), deviceId: v.string(), nonce: v.string(), body: v.string(), key: v.string(), setup: v.string() },
+  args: { op: v.string(), deviceId: v.string(), nonce: v.string(), body: v.string(), key: v.string() },
   handler: async (ctx, a) => {
     if (!Object.hasOwn(OPS, a.op)) return fail('pedido');
     // Um pedido assinado vale uma vez.
