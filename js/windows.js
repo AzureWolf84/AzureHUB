@@ -1,5 +1,6 @@
 import { ICONS } from './icons.js';
 import { get, set } from './prefs.js';
+import { zoneAt, zoneRect, nextZone } from './snap.js';
 
 const layer = document.getElementById('windows');
 const phone = matchMedia('(max-width: 759px)');
@@ -14,12 +15,32 @@ export function fit(r, W, H) {
 }
 const box = () => [layer.clientWidth, layer.clientHeight];
 function place(w) {
-  const [W, H] = box(), r = w.max ? { x: 0, y: 0, w: W, h: H } : (w.rect = fit(w.rect, W, H));
+  // A janela encaixada acompanha o tamanho da área; a solta só é mantida ao alcance.
+  const [W, H] = box(), r = w.max ? { x: 0, y: 0, w: W, h: H } : (w.rect = fit(w.snap ? zoneRect(w.snap, W, H) : w.rect, W, H));
   Object.assign(w.el.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
   w.el.classList.toggle('max', w.max);
   const b = w.el.querySelector('[data-act=max]'); b.setAttribute('aria-label', w.max ? 'Restaurar tamanho' : 'Maximizar'); b.title = b.getAttribute('aria-label');
 }
-const save = (w) => set('windows', { ...get('windows'), [w.id]: { ...w.rect, max: w.max } });
+const save = (w) => set('windows', { ...get('windows'), [w.id]: { ...w.rect, max: w.max, snap: w.snap || '' } });
+// Encaixa (ou solta, com zona vazia), guardando o tamanho solto para devolver depois.
+function snapTo(w, zone) {
+  if (!w.snap && !w.max) w.free = { ...w.rect };
+  w.max = zone === 'max'; w.snap = w.max ? '' : zone;
+  if (!zone && w.free) w.rect = { ...w.free };
+  place(w); save(w);
+}
+export function arrow(key) {
+  const w = open.get(active); if (!w) return;
+  const zone = nextZone(w.max ? 'max' : w.snap || '', key);
+  if (zone === 'min') minimize(w.id); else if (zone !== null) snapTo(w, zone);
+}
+export const list = () => [...open.values()].map(({ id, title, icon, min }) => ({ id, title, icon, min }));
+// Passa para a janela seguinte, na ordem em que foram abertas.
+export function cycle() {
+  const ids = [...open.keys()]; if (!ids.length) return;
+  const id = ids[(ids.indexOf(active) + 1) % ids.length];
+  if (isPhone()) ctx.open(id); else focus(id);
+}
 const changed = () => notify({ visible: [...open.values()].filter((w) => !w.min), active, all: [...open.values()] });
 
 export function focus(id) {
@@ -40,6 +61,15 @@ export function close(id) {
 }
 export function minimizeAll() { for (const w of open.values()) { w.min = true; w.el.hidden = true; } active = null; changed(); }
 
+let ghost = null;
+function zoneOf(ev) { const at = layer.getBoundingClientRect(), [W, H] = box(); return zoneAt(ev.clientX - at.left, ev.clientY - at.top, W, H); }
+function showZone(ev) {
+  const zone = zoneOf(ev);
+  if (!zone) { ghost?.remove(); ghost = null; return; }
+  if (!ghost) { ghost = document.createElement('div'); ghost.className = 'snapghost'; layer.append(ghost); }
+  const r = zoneRect(zone, ...box());
+  Object.assign(ghost.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, zIndex: z });
+}
 function drag(w, e, resize) {
   if (isPhone() || e.button > 0 || (w.max && resize)) return;
   const [W, H] = box(), sx = e.clientX, sy = e.clientY, t = e.currentTarget; let start = { ...w.rect }, moved = false;
@@ -47,16 +77,23 @@ function drag(w, e, resize) {
   const move = (ev) => {
     const dx = ev.clientX - sx, dy = ev.clientY - sy;
     if (!moved && Math.hypot(dx, dy) < 5) return;
-    if (!moved && w.max) { w.max = false; start = { ...w.rect, x: sx - w.rect.w / 2, y: 0 }; }
+    // Arrastar uma janela maximizada ou encaixada devolve o tamanho solto, debaixo do dedo.
+    if (!moved && !resize && (w.max || w.snap)) { const free = w.free || w.rect, at = layer.getBoundingClientRect(); start = { ...free, x: sx - at.left - free.w / 2, y: 0 }; }
+    if (!moved) { w.max = false; w.snap = ''; }
     moved = true;
+    if (!resize) showZone(ev);
     w.rect = fit(resize ? { ...start, w: Math.min(start.w + dx, W - start.x), h: Math.min(start.h + dy, H - start.y) } : { ...start, x: start.x + dx, y: start.y + dy }, W, H);
     place(w);
   };
   const up = (ev) => {
     layer.classList.remove('dragging');
     t.removeEventListener('pointermove', move); t.removeEventListener('pointerup', up); t.removeEventListener('pointercancel', up);
-    if (moved && !resize && ev.type === 'pointerup' && ev.clientY <= layer.getBoundingClientRect().top + 4) { w.max = true; place(w); }
-    if (moved) save(w);
+    ghost?.remove(); ghost = null;
+    if (!moved) return;
+    const zone = !resize && ev.type === 'pointerup' ? zoneOf(ev) : null;
+    if (zone) { w.free = { ...start }; w.max = zone === 'max'; w.snap = w.max ? '' : zone; place(w); }
+    else place(w);
+    save(w);
   };
   t.addEventListener('pointermove', move); t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up);
 }
@@ -77,9 +114,9 @@ export function show(id) {
   el.innerHTML = `<div class="bar">${def.icon || ''}<h2>${title}</h2>${def.tools || ''}<button type="button" class="wm min" data-act="min" aria-label="Minimizar" title="Minimizar">${ICONS.min}</button><button type="button" class="wm" data-act="max">${ICONS.max}</button><button type="button" data-act="close" aria-label="Fechar" title="Fechar">${ICONS.close}</button></div><div class="body">${def.html()}</div><div class="grip" aria-hidden="true"></div>`;
   const [W, H] = box(), n = open.size, old = get('windows')[id], num = (v) => Number.isFinite(v);
   const ok = old && [old.x, old.y, old.w, old.h].every(num);
-  const w = { id, el, app: !!def.app, title: def.short || def.title, icon: def.icon, min: false, max: !!(ok && old.max), rect: ok ? { x: old.x, y: old.y, w: old.w, h: old.h } : { w: def.size[0], h: def.size[1], x: (W - def.size[0]) / 2 + n * 30, y: Math.max(12, (H - def.size[1]) / 3) + n * 30 } };
+  const w = { id, el, app: !!def.app, title: def.short || def.title, icon: def.icon, min: false, max: !!(ok && old.max), snap: (ok && /^(left|right|tl|tr|bl|br)$/.test(old.snap) && old.snap) || '', rect: ok ? { x: old.x, y: old.y, w: old.w, h: old.h } : { w: def.size[0], h: def.size[1], x: (W - def.size[0]) / 2 + n * 30, y: Math.max(12, (H - def.size[1]) / 3) + n * 30 } };
   open.set(id, w); layer.append(el); place(w);
-  const bar = el.querySelector('.bar'), toggle = () => { w.max = !w.max; place(w); save(w); };
+  const bar = el.querySelector('.bar'), toggle = () => snapTo(w, w.max ? '' : 'max');
   bar.addEventListener('pointerdown', (e) => { if (!e.target.closest('button')) drag(w, e, false); });
   bar.addEventListener('dblclick', (e) => { if (!e.target.closest('button') && !isPhone()) toggle(); });
   el.querySelector('.grip').addEventListener('pointerdown', (e) => drag(w, e, true));

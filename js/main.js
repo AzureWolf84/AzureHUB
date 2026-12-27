@@ -19,6 +19,7 @@ import { initPalette, openPalette } from './palette.js';
 import { get, set } from './prefs.js';
 import { applyTheme } from './theme.js';
 import * as wm from './windows.js';
+import * as shell from './shell.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -43,11 +44,13 @@ addEventListener('keydown', (e) => { if (document.body.classList.contains('booti
 function warnDown(down = []) {
   if (!down.length) return;
   alerts.notify('den-fora', 'Um dos seus apps está fora do ar', 'apps').catch(() => {});
-  toast(down.length === 1 ? `${down[0].name} está fora do ar` : `${down.length} apps fora do ar`, 'Ver', () => openScreen('apps'));
+  toast(down.length === 1 ? `${down[0].name} está fora do ar` : `${down.length} apps fora do ar`, 'Ver', () => openScreen('apps'), 'apps');
 }
 setInterval(() => gh.checkStatus().then(warnDown).catch(() => {}), 36e5);
 let toastTimer = 0;
-function toast(text, action, run) {
+// Com "screen", o aviso também fica no histórico do painel.
+function toast(text, action, run, screen) {
+  if (screen) shell.record(text, screen);
   const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(toastTimer);
   if (action) { const b = document.createElement('button'); b.type = 'button'; b.textContent = action; b.addEventListener('click', () => { t.hidden = true; run(); }); t.append(b); }
   if (action !== 'Atualizar') toastTimer = setTimeout(() => { t.hidden = true; }, action ? 7000 : 3000);
@@ -221,6 +224,7 @@ applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;
 const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot };
 wm.init(context, paintDock);
+shell.init(context);
 initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc gba advance snes super mega drive sega playstation ps1 rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
 $('actions').innerHTML = homeActions();
 $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEventListener('click', openPalette);
@@ -230,9 +234,9 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); }, (name) => {
+await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos'), 'arquivos'); }, (name) => {
   alerts.notify('den-aparelho', 'Um aparelho novo entrou na sua conta', 'aparelhos').catch(() => {});
-  toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'));
+  toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'), 'aparelhos');
 });
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) openScreen(e.data.open); });
 // Veio do menu Compartilhar do Android.

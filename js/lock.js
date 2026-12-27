@@ -41,6 +41,8 @@ export async function verify() {
 function disable() { for (const k of ['cred', 'code', 'salt', 'seen']) write(k, null); }
 export async function turnOff() { if (!(await verify())) return false; disable(); for (const g of guards) g.open(); return true; }
 
+export const lockNow = () => { if (!enabled()) return; for (const g of guards) g.shut(); open(); };
+
 /* Tela de bloqueio: um diálogo modal fica acima de tudo, inclusive de um app em tela cheia. */
 function open() {
   write('seen', null); locked = true;

@@ -1,11 +1,11 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.23.1`;
+const CACHE = `${PREFIX}1.24.0`;
 // Núcleos dos consoles são grandes: entram no primeiro uso e sobrevivem às atualizações do Den.
 const CORES = `${PREFIX}nucleos-1`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
 const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2', './emu/run.html', './emu/run.js', './emu/run.css',
-  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'emu-pads', 'screens-emu', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
+  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'shell', 'snap', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'emu-pads', 'screens-emu', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
   ...['icon-180', 'icon-192', 'icon-512', 'icon-maskable-512'].map((n) => `./icons/${n}.png`),
   ...['ponto', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'racing', 'warrior'].flatMap((n) => [`./icons/apps/${n}.webp`, `./shots/${n}.webp`]), './shots/gestacao.webp', './icons/apps/salao.webp'];
 

@@ -1,6 +1,7 @@
 const icon = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 export const ICONS = {
   inicio: icon('<path d="M3 20V11C3 6 7 3 12 3s9 3 9 8v9h-5v-6c0-2.5-1.5-4-4-4s-4 1.5-4 4v6z"/>'),
+  sino: icon('<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
   apps: icon('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'),
   arquivos: icon('<path d="M4 20V4h6l2 3h8v13z"/><path d="M12 17v-6m-3 3 3-3 3 3"/>'),
   aparelhos: icon('<rect x="3" y="5" width="12" height="14" rx="2"/><rect x="14" y="9" width="7" height="12" rx="2" fill="var(--bar)"/><path d="M7 16h3"/>'),
