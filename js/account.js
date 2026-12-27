@@ -301,6 +301,21 @@ export async function fetchDrop(d) {
 export const ackDrop = (id) => call('dropAck', { id });
 export const deleteDrop = (id) => call('dropDelete', { id });
 
+/* Conexão direta: o convite vai cifrado, para o servidor não poder se pôr no meio. */
+export const rtcOffer = async (sid, to, sdp) => call('rtcOffer', { sid, to, offer: await seal(me.vault, enc.encode(sdp), `rtc:${sid}:oferta`) });
+export async function rtcList() {
+  const out = [];
+  for (const s of (await call('rtcList')).list) {
+    try { out.push({ sid: s.sid, from: s.from, at: s.at, sdp: dec.decode(await unseal(me.vault, s.offer, `rtc:${s.sid}:oferta`)) }); } catch { /* não é da conta */ }
+  }
+  return out;
+}
+export const rtcAnswer = async (sid, sdp) => call('rtcAnswer', { sid, answer: await seal(me.vault, enc.encode(sdp), `rtc:${sid}:resposta`) });
+export async function rtcPoll(sid) {
+  const { answer } = await call('rtcPoll', { sid });
+  return answer ? dec.decode(await unseal(me.vault, answer, `rtc:${sid}:resposta`)) : '';
+}
+
 export async function start(ringer, arrived = () => {}) {
   if (!enabled) return;
   onRing = ringer; onInbox = arrived;

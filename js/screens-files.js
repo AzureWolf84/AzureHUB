@@ -1,9 +1,10 @@
 // Tela Arquivos: textos, links e arquivos entre os aparelhos da conta. Tudo sai cifrado.
 import * as acc from './account.js';
+import * as direct from './direct.js';
 import { esc } from './catalog.js';
 
 const BOX = 'den-compartilhado';
-const size = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
+const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const when = (t) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const link = (text) => { const m = String(text).match(/https?:\/\/[^\s<>"']+/); return m ? m[0] : ''; };
 
@@ -32,10 +33,11 @@ export const filesScreen = {
       <label class="field">Para<select data-to><option value="">Todos os meus aparelhos</option></select></label>
       <label class="field">Texto ou link<textarea data-text rows="3" maxlength="8000"></textarea></label>
       <div class="row"><button type="button" class="btn" data-do="text">Enviar texto</button></div>
-      <label class="field">Arquivos (até 25 MB cada)<input type="file" data-pick multiple></label>
+      <label class="field">Arquivos (até 5 GB cada)<input type="file" data-pick multiple></label>
       <p class="hint" data-picked></p>
       <div class="row"><button type="button" class="btn" data-do="files">Enviar arquivos</button></div>
-      <p class="hint">Saem cifrados deste aparelho e passam pelo servidor. Arquivo some em 24 horas; texto, em 7 dias. O limite é de 700 MB por mês, somando envio e recebimento.</p></section>
+      <p class="hint">Até 25 MB: passam cifrados pelo servidor e somem em 24 horas (textos, em 7 dias), com limite de 700 MB por mês. Acima disso: vão direto de um aparelho ao outro, que precisa estar com esta tela aberta. Escolha o destino em Para.</p></section>
+      <section data-direct hidden><h3>Envio direto</h3><ul class="devices" data-jobs></ul></section>
       <section><h3>Na conta</h3><p class="note" data-problem hidden></p><ul class="devices" data-list><li>Lendo</li></ul></section>`;
     const $ = (s) => root.querySelector(s);
     let alive = true, items = [], queue = [], last = '', confirm = '';
@@ -55,6 +57,44 @@ export const filesScreen = {
         for (const d of items) if (!d.mine && d.kind === 'texto' && !d.got.includes(me.deviceId)) await acc.ackDrop(d.id);
       } catch (e) { problem(acc.why(e)); }
     }
+    let kept = [], lastJobs = '', seen = '';
+    const button = (act, id, label, alt = true) => `<button type="button" class="btn small${alt ? ' alt' : ''}" data-do="${act}" data-id="${esc(id)}">${label}</button>`;
+    function drawJobs() {
+      if (!alive) return;
+      const rows = [];
+      for (const j of direct.jobs.values()) {
+        if (!j.out && j.state === 'recebido') continue;
+        const pct = Math.floor((j.done / j.size) * 100);
+        const facts = [`${j.out ? 'Para' : 'De'} ${esc(j.peer)}`, size(j.size), `${j.state} ${pct}%`, j.route, j.speed && j.state === 'enviando' ? `${size(j.speed)}/s` : '', j.resumed ? 'retomado' : '', j.note].filter(Boolean).join('. ');
+        const acts = !j.out ? '' : j.state === 'enviando' || j.state === 'pausado' ? button('j-pause', j.id, j.state === 'pausado' ? 'Continuar' : 'Pausar') : j.state === 'erro' ? button('j-retry', j.id, 'Tentar de novo') : '';
+        rows.push(`<li class="device"><div><b>${esc(j.name)}</b><small>${facts}</small><progress max="100" value="${pct}"></progress></div><div class="row">${acts}${j.out ? button('j-cancel', j.id, j.state === 'concluído' ? 'Fechar' : 'Cancelar') : ''}</div></li>`);
+      }
+      for (const k of kept) {
+        const live = direct.jobs.get(k.id);
+        if (live && live.state === 'recebendo') continue;
+        rows.push(`<li class="device"><div><b>${esc(k.name)}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
+          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div></li>`);
+      }
+      const html = rows.join('');
+      if (html !== lastJobs) { lastJobs = html; $('[data-jobs]').innerHTML = html; $('[data-direct]').hidden = !html; }
+    }
+    async function loadKept() { kept = await direct.stored(); drawJobs(); }
+    async function saveStored(item) {
+      if (!item) return;
+      const name = item.name.replace(/[\\/:*?"<>|]+/g, '_'), blob = await direct.assemble(item);
+      if (window.showSaveFilePicker) {
+        try { const h = await window.showSaveFilePicker({ suggestedName: name }); await blob.stream().pipeTo(await h.createWritable()); ctx.toast('Salvo'); return; } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 10 * 60000);
+    }
+    const off = direct.onJobs(() => {
+      drawJobs();
+      const done = [...direct.jobs.values()].filter((j) => j.state === 'recebido' || j.state === 'erro').map((j) => j.id + j.state).join();
+      if (done !== seen) { seen = done; loadKept(); }
+    });
+    const hear = async () => { if (!document.hidden) { try { await direct.listen(); } catch { /* tenta no próximo ciclo */ } } if (alive) listener = setTimeout(hear, 5000); };
+    let listener = setTimeout(hear, 500);
+    loadKept();
     root.addEventListener('change', (e) => { if (e.target.matches('[data-pick]')) showPicked(); });
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-do]'); if (!b) return;
@@ -65,11 +105,13 @@ export const filesScreen = {
           const text = $('[data-text]').value.trim();
           if (text) { await acc.sendText(text, to); $('[data-text]').value = ''; ctx.toast('Texto enviado'); }
         } else if (what === 'files') {
-          const list = picked(), big = list.filter((f) => f.size > acc.FILE_MAX);
-          if (big.length) ctx.toast(`Acima de 25 MB: ${big.map((f) => f.name).join(', ')}`);
+          const list = picked(), small = list.filter((f) => f.size <= acc.FILE_MAX), big = list.filter((f) => f.size > acc.FILE_MAX);
+          if (big.some((f) => f.size > direct.MAX)) ctx.toast('O limite é de 5 GB por arquivo');
+          else if (big.length && !to) ctx.toast('Acima de 25 MB, escolha um aparelho em Para');
           else if (list.length) {
-            for (const [i, f] of list.entries()) { $('[data-picked]').textContent = `Enviando ${i + 1} de ${list.length}: ${f.name}`; await acc.sendFile(f, to); }
-            queue = []; $('[data-pick]').value = ''; showPicked(); ctx.toast('Enviado');
+            for (const [i, f] of small.entries()) { $('[data-picked]').textContent = `Enviando ${i + 1} de ${small.length}: ${f.name}`; await acc.sendFile(f, to); }
+            for (const f of big) await direct.send(f, to, $('[data-to]').selectedOptions[0].textContent);
+            queue = []; $('[data-pick]').value = ''; showPicked(); ctx.toast(big.length ? 'Aguardando o outro aparelho' : 'Enviado');
           }
         } else if (what === 'copy') {
           try { await navigator.clipboard.writeText(d.text); ctx.toast('Copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); }
@@ -77,10 +119,18 @@ export const filesScreen = {
           const url = URL.createObjectURL(await acc.fetchDrop(d)), a = document.createElement('a');
           a.href = url; a.download = d.name.replace(/[\\/:*?"<>|]+/g, '_'); a.click(); setTimeout(() => URL.revokeObjectURL(url), 60000);
           await acc.ackDrop(d.id);
+        } else if (what === 'j-pause') direct.pause(b.dataset.id);
+        else if (what === 'j-retry') direct.retry(b.dataset.id);
+        else if (what === 'j-cancel') direct.cancel(b.dataset.id);
+        else if (what === 'j-save') await saveStored(kept.find((x) => x.id === b.dataset.id));
+        else if (what === 'j-del') {
+          if (confirm !== b.dataset.id) confirm = b.dataset.id; else { confirm = ''; await direct.discard(b.dataset.id); }
+          await loadKept();
         } else if (what === 'del') {
           if (confirm !== d.id) confirm = d.id; else { confirm = ''; await acc.deleteDrop(d.id); }
         }
         if (what === 'copy') { b.disabled = false; return; }
+        if (what.startsWith('j-')) { b.disabled = false; drawJobs(); return; }
         last = ''; await load();
       } catch (x) { ctx.toast(acc.why(x)); showPicked(); }
       b.disabled = false;
@@ -95,6 +145,6 @@ export const filesScreen = {
       if (alive) await load();
     })();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
-    return () => { alive = false; clearInterval(timer); };
+    return () => { alive = false; off(); clearTimeout(listener); clearInterval(timer); };
   },
 };

@@ -76,7 +76,9 @@ async function charge(ctx, bytes) {
   if (row) await ctx.db.replace(row._id, next); else await ctx.db.insert('usage', next);
   return true;
 }
+const signalOf = (ctx, sid) => ctx.db.query('signals').withIndex('by_sid', (q) => q.eq('sid', String(sid))).unique();
 async function expire(ctx) {
+  for (const s of await ctx.db.query('signals').withIndex('by_expires', (q) => q.lte('expires', Date.now())).take(20)) await ctx.db.delete(s._id);
   for (const d of await ctx.db.query('drops').withIndex('by_expires', (q) => q.lte('expires', Date.now())).take(20)) await dropErase(ctx, d);
 }
 
@@ -250,6 +252,37 @@ const OPS = {
     const d = await dropOf(ctx, b.id);
     if (d) await dropErase(ctx, d);
     return {};
+  },
+  async rtcOffer(ctx, b, { me, acc }) {
+    if (me.role !== 'dono') return fail('negado');
+    await expire(ctx);
+    const offer = str(b.offer, DROP.data, 1), target = await deviceOf(ctx, b.to);
+    if (!str(b.sid, 32, 32) || !offer || !target || target.role !== 'dono' || target.deviceId === me.deviceId) return fail('pedido');
+    const old = await signalOf(ctx, b.sid);
+    if (old && old.from !== me.deviceId) return fail('negado');
+    if (old) await ctx.db.delete(old._id);
+    else if ((await ctx.db.query('signals').take(20)).length >= 20) return fail('limite');
+    const at = Date.now();
+    await ctx.db.insert('signals', { sid: b.sid, from: me.deviceId, to: target.deviceId, offer, answer: '', at, expires: at + 10 * 60e3 });
+    if (!old) { await ctx.db.patch(acc._id, { dropAt: at, dropFrom: me.deviceId, dropTo: target.deviceId }); await log(ctx, me.name, `Enviou direto para ${target.name}`); }
+    return {};
+  },
+  async rtcList(ctx, b, { me }) {
+    if (me.role !== 'dono') return fail('negado');
+    const rows = await ctx.db.query('signals').withIndex('by_to', (q) => q.eq('to', me.deviceId)).take(20);
+    return { list: rows.filter((s) => !s.answer && s.expires > Date.now()).map((s) => ({ sid: s.sid, from: s.from, offer: s.offer, at: s.at })) };
+  },
+  async rtcAnswer(ctx, b, { me }) {
+    const s = await signalOf(ctx, b.sid), answer = str(b.answer, DROP.data, 1);
+    if (me.role !== 'dono' || !s || s.to !== me.deviceId || !answer) return fail('sumiu');
+    await ctx.db.patch(s._id, { answer });
+    return {};
+  },
+  async rtcPoll(ctx, b, { me }) {
+    const s = await signalOf(ctx, b.sid);
+    if (me.role !== 'dono' || !s || s.from !== me.deviceId || s.expires < Date.now()) return fail('sumiu');
+    if (s.answer) await ctx.db.delete(s._id);
+    return { answer: s.answer };
   },
   async history(ctx, b, { me }) {
     if (me.role !== 'dono') return fail('negado');
