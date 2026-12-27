@@ -44,6 +44,7 @@ export function appsList(el) {
   const found = cat.search(term, inCat(filter)), view = get('view');
   el.querySelector('.chips').innerHTML = ['Todos', ...cat.CATEGORIES, ...(hid ? ['Ocultos'] : [])].map((c) => `<button type="button" data-cat="${c}" aria-pressed="${c === filter}">${c} <span>${c === 'Ocultos' ? hid : c === 'Todos' ? cat.items().length : cat.items().filter((i) => i.category === c).length}</span></button>`).join('');
   for (const b of el.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  el.querySelector('.emu-entry').hidden = filter !== 'Jogos';
   const box = el.querySelector('.results');
   box.innerHTML = !found.length
     ? `<div class="empty"><h3>${term ? `Nada encontrado para “${esc(term)}”` : 'Nenhum projeto nesta categoria'}</h3><p>${term ? 'Procure por outra palavra ou veja todas as categorias.' : 'Adicione um projeto ou mude a categoria na ficha de um app.'}</p><button type="button" class="btn alt" data-reset>Ver todos</button></div>`
@@ -57,7 +58,7 @@ export const appsScreen = {
   title: 'Apps', size: [980, 640],
   html: () => `<div class="tools"><label class="find">${ICONS.busca}<input id="apps-find" type="search" placeholder="Procurar app" aria-label="Procurar app" autocomplete="off"></label>
     <div class="toggle" role="group" aria-label="Exibição"><button type="button" data-view="cards" aria-label="Cartões" title="Cartões">${ICONS.cards}</button><button type="button" data-view="icons" aria-label="Ícones" title="Ícones">${ICONS.apps}</button></div>
-    <button type="button" class="btn" data-new>Adicionar</button></div><div class="chips" role="group" aria-label="Categoria"></div><div class="results"></div>
+    <button type="button" class="btn" data-new>Adicionar</button></div><div class="chips" role="group" aria-label="Categoria"></div><div class="row emu-entry" hidden><button type="button" class="btn alt" data-emu>Abrir o emulador (NES e Game Boy)</button></div><div class="results"></div>
     <p class="hint"><span class="fresh"></span> <button type="button" class="link" data-refresh>Conferir agora</button></p>`,
   wire(el, ctx) {
     const input = el.querySelector('#apps-find'); input.value = term;
@@ -68,6 +69,7 @@ export const appsScreen = {
       else if (b.dataset.view) { set('view', b.dataset.view); appsList(el); }
       else if ('reset' in b.dataset) { term = input.value = ''; filter = 'Todos'; appsList(el); }
       else if ('new' in b.dataset) ctx.open('novo');
+      else if ('emu' in b.dataset) ctx.open('emulador');
       else if ('refresh' in b.dataset) { b.disabled = true; await ctx.refresh(true); b.disabled = false; }
     });
     appsList(el); const off = cat.onChange(() => appsList(el));

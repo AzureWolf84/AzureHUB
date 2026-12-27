@@ -9,6 +9,7 @@ import * as gh from './github.js';
 import * as lock from './lock.js';
 import { appScreen, fichaScreen, formScreen, iconOf, opener, favClick, canEmbed, askNext, withQuery, showCategory } from './screens-apps.js';
 import { routeScreen } from './screens-rota.js';
+import { emuScreen } from './screens-emu.js';
 import { dayScreen, homeDay, homeActions } from './screens-day.js';
 import { ACTIONS } from './actions.js';
 import * as days from './day.js';
@@ -89,6 +90,7 @@ function define(id) {
   if (id === 'novo') return formScreen();
   if (id === 'resumo') return dayScreen;
   if (id === 'rota') return routeScreen;
+  if (id === 'emulador') return emuScreen;
   const m = id.match(/^(app|ficha|editar)-(.+)$/); if (!m) return null;
   return { app: appScreen, ficha: fichaScreen, editar: formScreen }[m[1]](m[2]);
 }
@@ -216,7 +218,7 @@ applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;
 const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot };
 wm.init(context, paintDock);
-initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
+initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
 $('actions').innerHTML = homeActions();
 $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEventListener('click', openPalette);
 if (wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
