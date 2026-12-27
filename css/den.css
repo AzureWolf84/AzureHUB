@@ -477,3 +477,44 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .shell .keys{margin-top:14px;font-size:12px}
 .snapghost{position:absolute;border:2px solid var(--accent);border-radius:16px;background:color-mix(in srgb,var(--accent) 22%,transparent);pointer-events:none}
 @media(max-width:759px){.tray .search{margin-right:0}.tray{margin-right:-10px}}
+
+/* Área de trabalho: ícones, pastas e blocos */
+.shortcuts{user-select:none;-webkit-user-select:none}
+.shortcuts .app{position:relative;-webkit-touch-callout:none}
+.shortcuts img{pointer-events:none}
+.shortcuts .arrange{grid-column:1/-1;min-height:40px;font-size:13px}
+.folder{border:0;background:none}
+.minis{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:3px;width:54px;height:54px;padding:5px;border-radius:14px;background:var(--panel-2);border:1px solid var(--line)}
+.shortcuts .minis img,.shortcuts .minis .tile,.minis img,.minis .tile{width:100%;height:100%;border-radius:5px;font-size:11px}
+.app.lift{opacity:.45;transform:scale(1.08)}
+.app.into{background:var(--panel-2);outline:2px solid var(--accent)}
+.app.before{box-shadow:-3px 0 0 var(--accent)}.app.after{box-shadow:3px 0 0 var(--accent)}
+.ghosticon{position:fixed;z-index:8;margin:0;transform:translate(-50%,-60%) scale(1.1);pointer-events:none;background:none!important}
+.sheet{width:min(380px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:14px 16px 16px;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:var(--shade);overflow:auto;overscroll-behavior:contain}
+.sheet::backdrop{background:rgb(2 5 15/.55)}
+.sheet .head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.sheet h2{margin:0;font-size:20px;overflow-wrap:anywhere}.sheet h3{margin:14px 0 0;font-size:14px;color:var(--ink-soft)}
+.sheet .wm{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;border-radius:12px;background:none;color:inherit}
+.menu-list{display:grid;gap:4px}
+.menu-list button{min-height:48px;padding:0 14px;border:0;border-radius:12px;background:var(--panel-2);text-align:left;font-weight:550}
+.inside{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.inside li{display:grid;justify-items:center}
+.inside .app{width:100%;border:0;background:none}
+.inside .link{font-size:13px;min-height:36px}
+.widgets{display:grid;gap:14px;grid-column:1/-1}
+.widget{border:1px solid var(--line);border-radius:20px;background:var(--bar);padding:8px 12px 12px}
+.widget header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.widget h2{margin:0;font-size:16px;font-weight:650}
+.widget header button{width:40px;height:36px;border:0;border-radius:10px;background:none;font-size:22px;line-height:1}
+.widget textarea{display:block;width:100%;resize:vertical;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);font-size:15px}
+.month{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:13px;line-height:26px;font-variant-numeric:tabular-nums}
+.month b{color:var(--ink-soft);font-weight:600}
+.month .today{border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:700}
+.widget dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.widget dt{font-size:12px;color:var(--ink-soft)}.widget dd{margin:0;font-size:14px;font-weight:600;line-height:1.3}
+@media(min-width:1101px){.side{max-height:100%;overflow-y:auto;align-content:safe center}.shortcuts{max-height:100%;overflow-y:auto}}
+@media(max-width:759px){.shortcuts .minis{width:50px;height:50px}}
+.booting .widgets{animation:show .35s 1.9s both}
+/* com blocos a tela rola: o emblema não pode passar da própria linha */
+@media(min-width:760px) and (max-width:1100px){.home.has-widgets .moon{width:150px}}
+@media(max-width:759px){.home.has-widgets .moon{height:104px}}

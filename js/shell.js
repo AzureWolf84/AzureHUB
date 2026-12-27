@@ -37,6 +37,7 @@ const CONTROLS = [
   { id: 'tela', show: () => 'wakeLock' in navigator, on: () => awake, label: () => 'Manter tela ligada', async run() { awake = !awake; if (awake) await holdScreen(); else { await wake?.release(); wake = null; } } },
   { id: 'cheia', show: () => document.fullscreenEnabled, on: () => !!document.fullscreenElement, label: () => 'Tela cheia', async run() { close(); await (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => ctx.toast('A tela cheia foi recusada')); } },
   { id: 'bloquear', label: () => (lock.enabled() ? 'Bloquear agora' : 'Ativar bloqueio'), run() { close(); if (lock.enabled()) lock.lockNow(); else ctx.open('ajustes'); } },
+  { id: 'inicio', label: () => 'Organizar início', run() { close(); ctx.arrange(); } },
   { id: 'recarregar', label: () => 'Recarregar o Den', run() { location.reload(); } },
 ];
 

@@ -20,6 +20,7 @@ import { get, set } from './prefs.js';
 import { applyTheme } from './theme.js';
 import * as wm from './windows.js';
 import * as shell from './shell.js';
+import * as home from './home.js';
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
@@ -147,7 +148,7 @@ document.addEventListener('click', (e) => {
 });
 let held = false;
 document.addEventListener('pointerdown', () => { held = false; }, true);
-document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.app[data-ficha]'); if (!b) return; e.preventDefault(); held = e.pointerType === 'touch'; openScreen(`ficha-${b.dataset.ficha}`); });
+document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.app[data-ficha]'); if (!b || b.closest('#shortcuts')) return; e.preventDefault(); held = e.pointerType === 'touch'; openScreen(`ficha-${b.dataset.ficha}`); });
 document.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
 const dock = $('dock');
@@ -170,15 +171,10 @@ function paintDock({ visible, active, all }) {
     const id = b.dataset.screen;
     b.classList.toggle('open', ids.includes(id)); b.setAttribute('aria-current', String(id === group(active)));
   }
-  for (const el of $('shortcuts').children) el.classList.toggle('on', ids.includes(`app-${el.dataset.ficha}`));
+  home.mark();
   $('inicio').inert = wm.isPhone() && visible.length > 0;
   document.body.classList.toggle('in-app', wm.isPhone() && visible.some((w) => w.app));
   covered = visible.length > 0; paintMap();
-}
-function paintHome() {
-  const f = cat.favs();
-  $('shortcuts').innerHTML = f.map((i) => opener(i, 'app', `${iconOf(i)}<span>${cat.esc(i.short)}</span>`, `title="${cat.esc(i.name)}"`)).join('') || '<p>Toque na estrela de um app para trazê-lo ao início.</p>';
-  for (const el of $('shortcuts').children) el.classList.toggle('on', wm.state().ids.includes(`app-${el.dataset.ficha}`));
 }
 async function refresh(loud = false) {
   try {
@@ -222,7 +218,7 @@ browser.start();
 lock.start();
 applyTheme(); drawScene(); paintWolves(); tick(); net();
 $('eyes').innerHTML = EYES;
-const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot };
+const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot, arrange: () => { if (wm.isPhone() && fromHash()) location.hash = 'inicio'; else wm.home(); home.arrange(); } };
 wm.init(context, paintDock);
 shell.init(context);
 initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc gba advance snes super mega drive sega playstation ps1 rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
@@ -231,7 +227,7 @@ $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEv
 if (wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
 set('introDay', today());
 paintDock({ visible: [], active: null, all: [] });
-cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
+home.init(context); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
 await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos'), 'arquivos'); }, (name) => {

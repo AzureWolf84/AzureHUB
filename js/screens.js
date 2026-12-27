@@ -1,4 +1,5 @@
 import { android, BROWSERS } from './browser.js';
+import { size } from './size.js';
 import { filesScreen } from './screens-files.js';
 import { WOLVES, wolfSvg } from './wolves.js';
 import { get, set } from './prefs.js';
@@ -11,14 +12,14 @@ import * as acc from './account.js';
 import * as lock from './lock.js';
 import { accountScreen } from './screens-account.js';
 
-export const VERSION = '1.24.0';
+export const VERSION = '1.25.0';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
 
 export const kindOf = (ua, touch, small) => (/iPad|Tablet|SM-[TX]/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) || (/Macintosh/.test(ua) && touch > 1) ? 'Tablet' : /Mobi|iPhone/i.test(ua) || small ? 'Celular' : 'Computador');
 const browserOf = (ua) => (/SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Outro');
-export const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.', ',')} GB` : `${Math.round(n / 1e6)} MB`);
+export { size };
 
 async function fillFacts(el) {
   const put = (k, v) => { const n = el.querySelector(`[data-fact=${k}]`); if (n) n.textContent = v; };
