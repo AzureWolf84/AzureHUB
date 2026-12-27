@@ -1,3 +1,4 @@
+import * as lock from './lock.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
 import { ICONS } from './icons.js';
@@ -80,7 +81,7 @@ function fichaBody(i) {
   return `<div class="ficha"><div class="lead">${i.image ? `<img class="full" src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div class="main">
     <div class="who">${iconOf(i)}<div><h3>${esc(i.name)}</h3><p>${esc(i.about) || 'Sem descrição.'}</p></div></div>
     <div class="row">${i.mode === 'note' ? '' : opener(i, 'btn', actionWord(i))}<button type="button" class="btn alt" data-favorite>${cat.isFav(i.id) ? 'Tirar dos favoritos' : 'Pôr nos favoritos'}</button><button type="button" class="btn alt" data-edit>Editar</button></div>
-    ${i.guarded ? `<p class="note">${ICONS.lock}<span>Vai pedir sua biometria antes de abrir. A proteção entra na etapa 4.</span></p>` : ''}
+    ${i.guarded ? `<p class="note">${ICONS.lock}<span>Vai pedir sua biometria antes de abrir. Ligue a trava em Ajustes.</span></p>` : ''}
     ${i.mode === 'note' ? `<p class="note">${ICONS.lock}<span>Fica só no computador do trabalho. Por decisão do projeto, não é publicado.</span></p>` : ''}
     <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></div></div>
     ${i.use.length ? `<section><h3>Como usar</h3><ol>${i.use.map((u) => `<li>${esc(u)}</li>`).join('')}</ol></section>` : ''}
@@ -190,14 +191,19 @@ export const appScreen = (slug) => {
       m.addEventListener('click', async (e) => {
         const b = e.target.closest('a,button'); if (!b) return; toggle(false);
         if ('copy' in b.dataset) { try { await navigator.clipboard.writeText(i.url); ctx.toast('Endereço copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } }
-        if ('reload' in b.dataset) mount();
+        if ('reload' in b.dataset) enter();
       });
       function mount() {
         box.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.title = i.name;
         f.allow = 'camera; microphone; geolocation; fullscreen; clipboard-read; clipboard-write; web-share; autoplay; gamepad; accelerometer; gyroscope; screen-wake-lock';
         box.classList.remove('ready'); f.addEventListener('load', () => box.classList.add('ready')); f.src = withQuery(i.url, queries.get(slug)); queries.delete(slug); box.append(f);
       }
-      if (box) mount();
+      // Apps protegidos pedem a biometria toda vez, quando a trava está ligada.
+      async function enter() {
+        if (!i.guarded || !lock.locked() || await lock.verify()) { box.querySelector('.gate')?.remove(); return mount(); }
+        if (!box.querySelector('.gate')) { const g = document.createElement('button'); g.type = 'button'; g.className = 'btn gate'; g.textContent = 'Destravar para abrir'; g.addEventListener('click', enter); box.append(g); }
+      }
+      if (box) enter();
       el.querySelector('[data-full]')?.addEventListener('click', async () => { try { await box.requestFullscreen(); box.querySelector('iframe').focus(); } catch { ctx.maximize(`app-${slug}`); ctx.toast('Este navegador não oferece tela cheia'); } });
       return () => { document.removeEventListener('pointerdown', away); removeEventListener('blur', away); };
     },

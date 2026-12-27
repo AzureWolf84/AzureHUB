@@ -1,0 +1,20 @@
+# Publica o servidor da conta no Convex. A chave fica em Settings > Secrets, nunca no código.
+name: Publicar servidor do Den
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['convex/**', 'package.json', '.github/workflows/servidor.yml']
+permissions:
+  contents: read
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx convex deploy
+        env:
+          CONVEX_DEPLOY_KEY: ${{ secrets.CONVEX_DEPLOY_KEY }}

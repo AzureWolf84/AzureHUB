@@ -95,6 +95,7 @@ export const SOURCES = [
 const IDS = SOURCES.map((s) => s.id), listeners = new Set();
 export const onDay = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const changed = () => { for (const fn of listeners) fn(); };
+export const refreshDay = () => changed();
 export const asked = () => demo || get('day') !== null;
 export const granted = () => (get('day') === null ? (demo ? IDS : []) : IDS.filter((id) => get('day').includes(id)));
 
@@ -104,7 +105,7 @@ function syncGrants() {
   const ids = granted();
   try {
     if (ids.length) { if (localStorage.getItem(`${KEY}ok`) !== ids.join(' ')) localStorage.setItem(`${KEY}ok`, ids.join(' ')); } else localStorage.removeItem(`${KEY}ok`);
-    for (const id of IDS) if (!ids.includes(id)) localStorage.removeItem(KEY + id);
+    for (const id of IDS) if (!ids.includes(id)) { localStorage.removeItem(KEY + id); localStorage.removeItem(`azure-den.remoto.${id}`); }
   } catch { /* sem armazenamento: não há resumo a proteger */ }
 }
 export function grant(ids) { const ok = set('day', IDS.filter((id) => ids.includes(id))); if (ok) { syncGrants(); changed(); } return ok; }
@@ -113,9 +114,13 @@ export const toggle = (id, on) => grant(on ? [...granted(), id] : granted().filt
 export function read(id, now = new Date()) {
   let raw;
   try {
-    if (demo) raw = exampleOf(id, now); else { const s = localStorage.getItem(KEY + id); if (!s || s.length > 4000) return null; raw = JSON.parse(s); }
+    if (demo) raw = exampleOf(id, now); else {
+      // Vale o mais novo: o deste aparelho ou o que veio de outro pela conta.
+      const both = [localStorage.getItem(KEY + id), localStorage.getItem(`azure-den.remoto.${id}`)].filter((s) => s && s.length <= 4100).map((s) => JSON.parse(s));
+      raw = both.sort((a, b) => b.em - a.em)[0]; if (!raw) return null;
+    }
     if (raw?.v !== 1 || !Number.isFinite(raw.em) || !raw.dados || typeof raw.dados !== 'object') return null;
-    return { ...READERS[id](raw.dados, iso(now), now), at: raw.em };
+    return { ...READERS[id](raw.dados, iso(now), now), at: raw.em, from: typeof raw.de === 'string' ? raw.de.slice(0, 40) : '' };
   } catch { return null; }
 }
 export const rows = (now = new Date()) => granted().map((id) => ({ id, item: bySlugOf(id), data: read(id, now) })).filter((r) => r.item);

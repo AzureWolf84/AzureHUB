@@ -91,10 +91,22 @@ export async function saveItem(id, patch) {
 export const newId = (name) => `meu:${slugify(name)}-${Date.now().toString(36)}`;
 export async function removeItem(id) { const old = own.get(id); await db.del('items', id); own.delete(id); rebuild(); return old; }
 
+/* Para a conta: o que é seu neste aparelho, e a troca pelo que veio dela. */
+export const ownItems = () => [...own.values()];
+export async function replaceItem(id, value) {
+  if (value === null) { if (own.has(id)) await removeItem(id); return; }
+  const old = own.get(id) || {}, next = cleanItem({ icon: old.icon, image: old.image, ...value, id });
+  if (!next) return;
+  for (const k of ['icon', 'image']) if (next[k] === undefined) delete next[k];
+  if (JSON.stringify(next) === JSON.stringify(own.get(id))) return;
+  await db.put('items', next); own.set(id, next); rebuild();
+}
+
 /* Favoritos */
+export const favIds = () => get('favs');
 export const favs = () => (get('favs') || DEFAULT_FAVS).map(byId).filter((i) => i && !i.hidden);
 export const isFav = (id) => (get('favs') || DEFAULT_FAVS).includes(id);
-export function setFavs(ids) { const ok = set('favs', ids.slice(0, MAX_FAVS)); for (const fn of listeners) fn(); return ok; }
+export function setFavs(ids) { if (JSON.stringify(ids) === JSON.stringify(get('favs'))) return true; const ok = set('favs', ids.slice(0, MAX_FAVS)); for (const fn of listeners) fn(); return ok; }
 export function toggleFav(id) {
   const now = favs().map((i) => i.id);
   if (now.includes(id)) { setFavs(now.filter((x) => x !== id)); return 'off'; }

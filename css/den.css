@@ -342,3 +342,15 @@ button.app{border:0;background:none}
 @media(max-height:760px) and (min-width:1101px){.home{padding-block:10px;row-gap:10px}.side{gap:8px}.clock h1{display:none}.time{font-size:46px}.clock p:last-child{font-size:14px}.dayrow{min-height:44px;padding-block:3px}.dayrow img,.dayrow .tile{width:32px;height:32px}.day .link{min-height:36px}.shortcuts .app{padding-block:5px}.app img,.tile{width:48px;height:48px}}
 @media(max-height:560px) and (min-width:760px){.home,.home:not(.has-day){grid-template:"apps side" auto "acts acts" auto/1.2fr 1fr;overflow-y:auto}.side{display:grid}.clock{text-align:right}.has-day .day ul{display:block}.moon{display:none}.shortcuts{grid-template-columns:repeat(5,minmax(0,84px))}.app img,.shortcuts .tile{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.booting .boot{display:none}}
+
+/* Conta */
+.qr{display:block;width:min(260px,100%);height:auto;border-radius:12px;margin:12px 0}
+.code{font-size:34px!important;font-weight:700;letter-spacing:.14em;font-variant-numeric:tabular-nums;color:var(--ink)!important;margin:10px 0!important}
+.code.long{font-size:18px!important;letter-spacing:.06em;overflow-wrap:anywhere;user-select:all}
+.devices{list-style:none;margin:8px 0 14px;padding:0}
+.device{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+.device b{display:block}.device small{color:var(--ink-soft)}
+.invite h4{margin:8px 0 4px;font-size:18px}
+dialog.locked{width:100%;max-width:none;height:100%;max-height:none;margin:0;border:0;background:var(--panel);color:var(--ink)}
+dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:18px;text-align:center;padding:24px}
+.frame .gate{position:absolute;inset:0;margin:auto;width:max-content;height:48px;z-index:2}
