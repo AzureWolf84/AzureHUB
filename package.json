@@ -1,0 +1,6 @@
+{
+  "name": "azure-den-servidor",
+  "private": true,
+  "type": "module",
+  "dependencies": { "convex": "1.52.0" }
+}

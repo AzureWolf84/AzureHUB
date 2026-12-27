@@ -10,6 +10,8 @@ import { routeScreen } from './screens-rota.js';
 import { dayScreen, homeDay, homeActions } from './screens-day.js';
 import { ACTIONS } from './actions.js';
 import * as days from './day.js';
+import * as acc from './account.js';
+import { holdInvite, ringNow } from './screens-account.js';
 import { initPalette, openPalette } from './palette.js';
 import { get, set } from './prefs.js';
 import { applyTheme } from './theme.js';
@@ -114,7 +116,14 @@ function act(id) {
 }
 // Atalhos do ícone instalado chegam como #acao-…: vira ação e some do histórico.
 function fromShortcut() { const m = hash().match(/^acao-(\w+)$/); if (!m) return false; history.replaceState(null, '', '#inicio'); act(m[1]); return true; }
-addEventListener('hashchange', () => { if (fromShortcut()) return; const id = fromHash(); if (id) wm.show(id); else wm.home(); });
+// Convite de outro aparelho chega como #par=…: guarda, tira do endereço e abre Aparelhos.
+function fromInvite() {
+  if (!hash().startsWith('par=')) return false;
+  const code = hash().slice(4); history.replaceState(null, '', '#inicio');
+  if (acc.enabled) { holdInvite(code); openScreen('aparelhos'); }
+  return true;
+}
+addEventListener('hashchange', () => { if (fromInvite() || fromShortcut()) return; const id = fromHash(); if (id) wm.show(id); else wm.home(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]') && wm.state().active && !wm.state().app) closeScreen(wm.state().active); });
 // Botões de abrir app, ficha e favorito funcionam em qualquer tela.
 document.addEventListener('click', (e) => {
@@ -201,7 +210,8 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-if (!fromShortcut() && fromHash()) wm.show(fromHash());
+await acc.start(ringNow);
+if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
 addEventListener('online', () => refresh());
 // App instalado costuma ficar aberto em segundo plano: confere de novo ao voltar e a cada meia hora (o cache de 30 min protege o limite do GitHub).

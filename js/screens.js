@@ -5,9 +5,11 @@ import * as cat from './catalog.js';
 import * as gh from './github.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
-
-export const VERSION = '1.9.0';
+import * as acc from './account.js';
 import * as lock from './lock.js';
+import { accountScreen } from './screens-account.js';
+
+export const VERSION = '1.10.0';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');
@@ -22,19 +24,22 @@ async function fillFacts(el) {
   try { const b = await navigator.getBattery(); put('bateria', `${Math.round(b.level * 100)}%${b.charging ? ', carregando' : ''}`); } catch { put('bateria', 'Não informada'); }
   try { const e = await navigator.storage.estimate(); put('espaco', e.quota ? size(Math.max(0, e.quota - e.usage)) : 'Não informado'); } catch { put('espaco', 'Não informado'); }
 }
-const aparelhos = {
-  html: () => `<section><h3>Este aparelho</h3><p>O nome fica guardado só aqui até a conexão entre aparelhos, na etapa 4.</p>
+const thisKind = () => kindOf(navigator.userAgent, navigator.maxTouchPoints, Math.min(screen.width, screen.height) < 600);
+const localDevice = {
+  html: () => `<section><h3>Este aparelho</h3><p>A conta está desligada: o nome fica guardado só aqui.</p>
     <form id="device-form"><label class="field">Nome do aparelho<input id="device-name" maxlength="40" autocomplete="off" placeholder="Ex.: Celular do Antelmo"></label>
     <div class="row"><button class="btn">Salvar nome</button></div></form>
     <dl class="facts"><div><dt>Tipo</dt><dd>${kindOf(navigator.userAgent, navigator.maxTouchPoints, Math.min(screen.width, screen.height) < 600)}</dd></div><div><dt>Navegador</dt><dd>${browserOf(navigator.userAgent)}</dd></div>
     <div><dt>Rede</dt><dd data-fact="rede">Lendo</dd></div><div><dt>Bateria</dt><dd data-fact="bateria">Lendo</dd></div><div><dt>Espaço livre para o Den</dt><dd data-fact="espaco">Lendo</dd></div></dl></section>
-    <section>${soon('aparelhos', 'Conectar outros aparelhos', 'Na etapa 4, um QR Code nesta tela coloca celular, tablet e computador na mesma conta.')}</section>`,
+    <section>${soon('aparelhos', 'Conectar outros aparelhos', 'A conta por QR Code está pronta no app e aguarda o servidor ser ligado.')}</section>`,
   wire(el, { toast }) {
     const input = el.querySelector('#device-name'); input.value = get('deviceName');
     el.querySelector('#device-form').addEventListener('submit', (e) => { e.preventDefault(); toast(set('deviceName', input.value.trim()) ? 'Nome salvo' : 'O navegador não permitiu salvar'); });
     fillFacts(el);
   },
 };
+// Com o servidor configurado, a tela passa a ser a da conta.
+const aparelhos = acc.enabled ? { html: () => accountScreen(thisKind()).html(), wire: (el, ctx) => accountScreen(thisKind()).wire(el, ctx) } : localDevice;
 const framed = self !== top;
 const ajustes = {
   html: () => `<section><h3>Escolha o lobo</h3><p>O escolhido será o ícone do Azure Den.</p>
@@ -51,7 +56,7 @@ const ajustes = {
     <div class="row"><button class="btn" id="gh-on">Ligar detecção</button><button type="button" class="btn danger" id="gh-off" hidden>Apagar token</button></div></form>
     <p id="gh-state" role="status"></p></section>
     <section><h3>Favoritos do início</h3><p>A ordem daqui é a ordem dos ícones. Cabem ${cat.MAX_FAVS}.</p><ul class="order" id="fav-order"></ul></section>
-    <section><h3>Seu catálogo</h3><p>Guarda projetos adicionados, fichas editadas e pendências. Fica só neste navegador até a etapa 4.</p>
+    <section><h3>Seu catálogo</h3><p>Guarda projetos adicionados, fichas editadas e pendências. Sem conta ligada, fica só neste navegador.</p>
     <div class="row"><button type="button" class="btn alt" id="cat-import">Importar catálogo</button><button type="button" class="btn alt" id="cat-export">${framed ? 'Copiar catálogo' : 'Exportar catálogo'}</button><input type="file" id="cat-file" accept=".json,application/json" hidden></div></section>
     <section class="only-phone"><h3>Backup</h3><p>A tela de backup fica aqui no celular.</p><div class="row"><button type="button" class="btn alt" id="go-backup">Abrir backup</button></div></section>
     <section><h3>Sobre</h3><p>Azure Den ${VERSION}. <span id="offline-state"></span></p><div class="row"><button type="button" class="btn" id="install" hidden>Instalar neste aparelho</button></div></section>`,
