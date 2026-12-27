@@ -138,6 +138,8 @@ export async function joinPoll() {
 /* Aparelhos */
 export const devices = async () => (await call('devices')).list;
 export const history = async () => (await call('history')).list;
+// Registro: falhar aqui (sem rede, servidor antigo) nunca atrapalha a ação em si.
+export const note = async (what, app = '') => { if (me?.state === 'on') await call('note', { what, app }).catch(() => {}); };
 export const rename = async (deviceId, name) => { await call('rename', { deviceId, name }); if (deviceId === me.deviceId) { me.name = name; await save(); } };
 export const ring = (deviceId) => call('ring', { deviceId });
 export async function remove(deviceId) { await call('remove', { deviceId }); if (deviceId === me.deviceId) await forget(); }
@@ -165,7 +167,7 @@ export async function setDaySync(id, on) {
   // Desligar apaga a cópia recebida e, se foi este aparelho que enviou, também a do servidor.
   if (!on) { lsSet(REMOTE + id, null); if (me.daySent?.[id]) { me.dayOff = [...new Set([...(me.dayOff || []), id])]; delete me.daySent[id]; } }
   else { me.dayOff = (me.dayOff || []).filter((x) => x !== id); me.refetch = true; }
-  await save(); changed(); await sync();
+  await save(); changed(); note(on ? 'resumo-on' : 'resumo-off', id); await sync();
 }
 
 // Liga ou desliga, neste aparelho, o envio dos dados de um app.
@@ -174,7 +176,7 @@ export async function setAppSync(id, on) {
   if (on) me.apps[id] = { on: true, cursor: 0, synced: {}, note: '' }; else delete me.apps[id];
   const flag = apps.SYNC_APPS[id]?.flag; // o app só monta o pacote se estiver ligado
   if (flag) { if (on) localStorage.setItem(flag, '1'); else localStorage.removeItem(flag); }
-  await save(); changed(); await sync();
+  await save(); changed(); note(on ? 'sync-on' : 'sync-off', id); await sync();
 }
 const appTools = () => ({ call, digest,
   seal: (text, key) => seal(me.vault, enc.encode(text), key),
@@ -305,8 +307,9 @@ export async function sendFile(file, to) {
   await call('dropSend', { id, to, kind: 'arquivo', file: stored.storageId, data: await seal(me.vault, enc.encode(JSON.stringify({ name: file.name.slice(0, 180), type: file.type.slice(0, 80), size: file.size, thumb: await thumbnail(file) })), `drop:${id}`) });
 }
 export async function listDrops() {
-  const out = [];
-  for (const d of (await call('dropList')).list) {
+  const out = [], r = await call('dropList');
+  out.usage = r.limit ? { used: r.used, limit: r.limit } : null; // servidor antigo não informa
+  for (const d of r.list) {
     try { out.push({ ...d, ...JSON.parse(dec.decode(await unseal(me.vault, d.data, `drop:${d.id}`))), size: d.size, mine: d.from === me.deviceId }); } catch { /* ilegível: não mostra */ }
   }
   return out;

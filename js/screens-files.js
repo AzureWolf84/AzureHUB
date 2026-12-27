@@ -43,7 +43,7 @@ export const filesScreen = {
       <section><h3>Câmera ao vivo</h3><p class="hint">Vai direto para o aparelho escolhido em Para, sem som e sem gravação. Ele precisa estar com esta tela aberta.</p><div data-cam></div><video class="view" data-video autoplay muted playsinline hidden></video></section>
       <section data-alerts></section>
       <section data-direct hidden><h3>Envio direto</h3><ul class="devices" data-jobs></ul></section>
-      <section><h3>Na conta</h3><p class="note" data-problem hidden></p><ul class="devices" data-list><li>Lendo</li></ul></section>`;
+      <section><h3>Na conta</h3><p class="note" data-problem hidden></p><p class="hint" data-usage hidden></p><ul class="devices" data-list><li>Lendo</li></ul></section>`;
     const $ = (s) => root.querySelector(s);
     let alive = true, items = [], queue = [], last = '', confirm = '';
     const picked = () => [...queue, ...$('[data-pick]').files];
@@ -57,10 +57,17 @@ export const filesScreen = {
     }
     async function load() {
       try {
-        items = await acc.listDrops(); problem(''); draw();
+        items = await acc.listDrops(); problem(''); draw(); drawUsage(items.usage);
         // Texto visto conta como recebido. Arquivo, só depois de baixado.
         for (const d of items) if (!d.mine && d.kind === 'texto' && !d.got.includes(me.deviceId)) await acc.ackDrop(d.id);
       } catch (e) { problem(acc.why(e)); }
+    }
+    // Aviso antes de o limite gratuito do mês acabar (a partir de 80%).
+    function drawUsage(u) {
+      const p = $('[data-usage]'); p.hidden = !u; if (!u) return;
+      const pct = Math.floor(u.used / u.limit * 100), mb = (n) => Math.round(n / 1e6);
+      p.className = pct >= 80 ? 'note' : 'hint';
+      p.textContent = `Uso do servidor neste mês: ${mb(u.used)} de ${mb(u.limit)} MB (${pct}%).${pct >= 80 ? ' Perto do limite gratuito. Para arquivos maiores que o restante, use o envio direto (acima de 25 MB).' : ''}`;
     }
     let kept = [], lastJobs = '', seen = '', facing = 'environment', lastCam = '';
     function drawCamera() {

@@ -68,6 +68,7 @@ async function dropErase(ctx, d) {
   if (d.file) await ctx.storage.delete(d.file);
   await ctx.db.delete(d._id);
 }
+const usedNow = async (ctx) => { const row = await ctx.db.query('usage').first(); return row?.month === month() ? row.bytes : 0; };
 // Envio e recebimento contam no mesmo teto mensal.
 async function charge(ctx, bytes) {
   const row = await ctx.db.query('usage').first(), used = row?.month === month() ? row.bytes : 0;
@@ -82,6 +83,11 @@ async function expire(ctx) {
   for (const d of await ctx.db.query('drops').withIndex('by_expires', (q) => q.lte('expires', Date.now())).take(20)) await dropErase(ctx, d);
 }
 
+const NOTES = {
+  backup: 'Gerou um backup', restaurar: 'Restaurou um backup',
+  'resumo-on': 'Ligou o resumo de um app', 'resumo-off': 'Desligou o resumo de um app',
+  'sync-on': 'Ligou a sincronização de um app', 'sync-off': 'Desligou a sincronização de um app',
+};
 const OPS = {
   async create(ctx, b, { deviceId, key }) {
     if (await account(ctx)) return fail('ja-existe');
@@ -225,11 +231,20 @@ const OPS = {
     await log(ctx, me.name, file ? 'Enviou um arquivo' : 'Enviou um texto');
     return {};
   },
+  // Registro do que acontece só no aparelho. O texto é fixo aqui: o aparelho não escreve frase livre.
+  async note(ctx, b, { me }) {
+    const what = Object.hasOwn(NOTES, b.what) ? NOTES[b.what] : null;
+    if (!what) return fail('pedido');
+    const app = str(b.app, 20, 1);
+    await log(ctx, me.name, app && /^[a-z]+$/.test(app) ? `${what}: ${app}` : what);
+    return {};
+  },
   async dropList(ctx, b, { me }) {
     if (me.role !== 'dono') return fail('negado');
     await expire(ctx);
     const list = (await liveDrops(ctx)).filter((d) => visible(d, me)).sort((a, c) => c.at - a.at);
-    return { list: list.map((d) => ({ id: d.id, from: d.from, fromName: d.fromName, to: d.to, kind: d.kind, data: d.data, size: d.size, at: d.at, expires: d.expires, got: d.got })) };
+    return { list: list.map((d) => ({ id: d.id, from: d.from, fromName: d.fromName, to: d.to, kind: d.kind, data: d.data, size: d.size, at: d.at, expires: d.expires, got: d.got })),
+      used: await usedNow(ctx), limit: DROP.month };
   },
   async dropGet(ctx, b, { me }) {
     if (me.role !== 'dono') return fail('negado');

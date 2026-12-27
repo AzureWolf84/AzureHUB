@@ -1,5 +1,6 @@
 import * as bk from './backup.js';
 import * as lock from './lock.js';
+import { note } from './account.js';
 const allowed = async (ids) => !ids.some((i) => i === 'prosperity' || i === 'gestacao') || lock.verify();
 
 const KEY = 'azure-den.backup.';
@@ -49,6 +50,7 @@ export const backupScreen = {
         const file = await bk.seal(apps, p1.value, now);
         await bk.unseal(file, p1.value); // só entrega o que consegue reabrir
         download(file, `azure-den-${stamp(now)}.azbk`);
+        note('backup');
         keep('last', now.toISOString()); last(); make.reset();
         const empty = ids.filter((id) => !apps.some((a) => a.id === id)).map(nameOf);
         made.textContent = `Backup gerado (${size(file.size)}): ${apps.map((a) => `${nameOf(a.id)} ${bk.countOf(a)}`).join(', ')} registros.${empty.length ? ` Sem dados: ${empty.join(', ')}.` : ''} Confira o arquivo em Downloads.`;
@@ -81,6 +83,7 @@ export const backupScreen = {
         const before = await bk.snapshot(apps.map((a) => a.id));
         download(await bk.seal(before, password), `azure-den-antes-de-restaurar-${stamp(new Date())}.azbk`);
         await bk.restore(apps, before);
+        await Promise.race([note('restaurar'), new Promise((ok) => setTimeout(ok, 3000))]); // o registro não segura a recarga
         msg.textContent = 'Restaurado. Recarregando...'; setTimeout(() => location.reload(), 1500);
       } catch (x) { msg.textContent = x.message || 'Não foi possível restaurar.'; busy(false); }
     });
