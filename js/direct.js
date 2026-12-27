@@ -4,7 +4,7 @@ import * as acc from './account.js';
 
 export const MAX = 5e9;
 const SEG = 8 * 1024 * 1024, PIECE = 64 * 1024, WINDOW = 3, DIR = 'den-recebidos';
-const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];   // só revela o endereço de rede; não vê o arquivo
+export const ICE = [{ urls: 'stun:stun.l.google.com:19302' }];   // só revela o endereço de rede; não vê o arquivo
 
 export const jobs = new Map();
 let paint = () => {};
@@ -24,7 +24,7 @@ async function awake() {
 function set(job, change) { Object.assign(job, change); awake(); paint(); }
 
 /* Conexão */
-function gathered(pc) {
+export function gathered(pc) {
   return new Promise((ok) => {
     if (pc.iceGatheringState === 'complete') return ok();
     pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') ok(); });
@@ -144,11 +144,13 @@ async function complete(dir, size) {
   return n;
 }
 const answering = new Set();
-export async function listen() {
+export async function listen(onVideo) {
   const names = new Map();
   const list = await acc.rtcList();
   if (list.length) for (const d of await acc.devices()) names.set(d.deviceId, d.name);
   for (const offer of list) {
+    // Convite com vídeo é câmera: espera a pessoa tocar em Assistir.
+    if (offer.sdp.includes('\nm=video')) { onVideo?.(offer, names.get(offer.from) || 'outro aparelho'); continue; }
     if (answering.has(offer.sid + offer.sdp.length + offer.at)) continue;
     answering.add(offer.sid + offer.sdp.length + offer.at);
     receive(offer, names.get(offer.from) || 'outro aparelho').catch(() => {

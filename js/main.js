@@ -1,3 +1,4 @@
+import * as alerts from './alerts.js';
 import { drawScene } from './scene.js';
 import { wolfSvg } from './wolves.js';
 import { SCREENS } from './screens.js';
@@ -210,7 +211,8 @@ paintDock({ visible: [], active: null, all: [] });
 cat.onChange(paintHome); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-await acc.start(ringNow, () => { if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); });
+await acc.start(ringNow, () => { alerts.arrived().catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos')); });
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data === 'abrir-arquivos') openScreen('arquivos'); });
 // Veio do menu Compartilhar do Android.
 if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());

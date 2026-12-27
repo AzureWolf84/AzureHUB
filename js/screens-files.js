@@ -1,6 +1,8 @@
 // Tela Arquivos: textos, links e arquivos entre os aparelhos da conta. Tudo sai cifrado.
 import * as acc from './account.js';
 import * as direct from './direct.js';
+import * as camera from './camera.js';
+import * as alerts from './alerts.js';
 import { esc } from './catalog.js';
 
 const BOX = 'den-compartilhado';
@@ -38,6 +40,8 @@ export const filesScreen = {
       <p class="hint" data-picked></p>
       <div class="row"><button type="button" class="btn" data-do="files">Enviar arquivos</button></div>
       <p class="hint">Até 25 MB: passam cifrados pelo servidor e somem em 24 horas (textos, em 7 dias), com limite de 700 MB por mês. Acima disso: vão direto de um aparelho ao outro, que precisa estar com esta tela aberta. Escolha o destino em Para.</p></section>
+      <section><h3>Câmera ao vivo</h3><p class="hint">Vai direto para o aparelho escolhido em Para, sem som e sem gravação. Ele precisa estar com esta tela aberta.</p><div data-cam></div><video class="view" data-video autoplay muted playsinline hidden></video></section>
+      <section data-alerts></section>
       <section data-direct hidden><h3>Envio direto</h3><ul class="devices" data-jobs></ul></section>
       <section><h3>Na conta</h3><p class="note" data-problem hidden></p><ul class="devices" data-list><li>Lendo</li></ul></section>`;
     const $ = (s) => root.querySelector(s);
@@ -58,7 +62,22 @@ export const filesScreen = {
         for (const d of items) if (!d.mine && d.kind === 'texto' && !d.got.includes(me.deviceId)) await acc.ackDrop(d.id);
       } catch (e) { problem(acc.why(e)); }
     }
-    let kept = [], lastJobs = '', seen = '';
+    let kept = [], lastJobs = '', seen = '', facing = 'environment', lastCam = '';
+    function drawCamera() {
+      if (!alive) return;
+      const c = camera.cam, video = $('[data-video]');
+      const asks = [...camera.offers.values()].map((o) => `<div class="row"><button type="button" class="btn" data-do="c-watch" data-id="${esc(o.sid)}">Assistir a câmera de ${esc(o.peer)}</button></div>`).join('');
+      const html = c.mode ? `<p>${c.mode === 'filmando' ? `Sua câmera está ligada, para ${esc(c.peer)}` : `Câmera de ${esc(c.peer)}`}. ${c.state}.</p><div class="row"><button type="button" class="btn danger" data-do="c-stop">Parar</button></div>`
+        : `${c.note ? `<p class="note">${esc(c.note)}</p>` : ''}${asks}<div class="row"><button type="button" class="btn alt" data-do="c-share">Mostrar minha câmera</button><button type="button" class="btn alt" data-do="c-flip">${facing === 'environment' ? 'Usando a traseira' : 'Usando a frontal'}</button></div>`;
+      if (html !== lastCam) { lastCam = html; $('[data-cam]').innerHTML = html; }
+      if (video.srcObject !== c.stream) video.srcObject = c.stream;
+      video.hidden = !c.stream;
+    }
+    function drawAlerts() {
+      $('[data-alerts]').innerHTML = !alerts.supported ? '' : `<h3>Avisos</h3><p class="hint">Avisa que chegou um envio com o Den minimizado. Com o Den fechado, não há aviso.</p><div class="row"><button type="button" class="btn alt" data-do="a-toggle">${alerts.on() ? 'Desligar avisos' : 'Ligar avisos'}</button></div>`;
+    }
+    const offCam = camera.onCamera(drawCamera);
+    drawCamera(); drawAlerts();
     const views = new Map();
     const kind = (k) => ['image', 'video', 'audio'].find((t) => String(k.type).startsWith(`${t}/`));
     const view = (k) => { const v = views.get(k.id); if (!v) return ''; const tag = kind(k); return tag === 'image' ? `<img class="view" src="${v}" alt="">` : `<${tag} class="view" src="${v}" controls playsinline></${tag}>`; };
@@ -97,7 +116,7 @@ export const filesScreen = {
       const done = [...direct.jobs.values()].filter((j) => j.state === 'recebido' || j.state === 'erro').map((j) => j.id + j.state).join();
       if (done !== seen) { seen = done; loadKept(); }
     });
-    const hear = async () => { if (!document.hidden) { try { await direct.listen(); } catch { /* tenta no próximo ciclo */ } } if (alive) listener = setTimeout(hear, 5000); };
+    const hear = async () => { if (!document.hidden) { try { await direct.listen(camera.offered); } catch { /* tenta no próximo ciclo */ } } if (alive) listener = setTimeout(hear, 5000); };
     let listener = setTimeout(hear, 500);
     loadKept();
     root.addEventListener('change', (e) => { if (e.target.matches('[data-pick]')) showPicked(); });
@@ -128,6 +147,13 @@ export const filesScreen = {
         else if (what === 'j-retry') direct.retry(b.dataset.id);
         else if (what === 'j-cancel') direct.cancel(b.dataset.id);
         else if (what === 'j-save') await saveStored(kept.find((x) => x.id === b.dataset.id));
+        else if (what === 'c-share') {
+          if (!to) ctx.toast('Escolha um aparelho em Para'); else camera.share(to, $('[data-to]').selectedOptions[0].textContent, facing);
+        }
+        else if (what === 'c-watch') camera.watch(b.dataset.id);
+        else if (what === 'c-stop') camera.stop();
+        else if (what === 'c-flip') { facing = facing === 'environment' ? 'user' : 'environment'; drawCamera(); }
+        else if (what === 'a-toggle') { if (!(await alerts.toggle())) ctx.toast('O navegador não permitiu os avisos'); drawAlerts(); }
         else if (what === 'j-view') {
           const item = kept.find((x) => x.id === b.dataset.id);
           if (views.has(item.id)) hide(item.id); else views.set(item.id, URL.createObjectURL(await direct.assemble(item)));
@@ -138,7 +164,7 @@ export const filesScreen = {
           if (confirm !== d.id) confirm = d.id; else { confirm = ''; await acc.deleteDrop(d.id); }
         }
         if (what === 'copy') { b.disabled = false; return; }
-        if (what.startsWith('j-')) { b.disabled = false; drawJobs(); return; }
+        if (/^[jca]-/.test(what)) { b.disabled = false; drawJobs(); return; }
         last = ''; await load();
       } catch (x) { ctx.toast(acc.why(x)); showPicked(); }
       b.disabled = false;
@@ -153,6 +179,6 @@ export const filesScreen = {
       if (alive) await load();
     })();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
-    return () => { alive = false; for (const id of [...views.keys()]) hide(id); off(); clearTimeout(listener); clearInterval(timer); };
+    return () => { alive = false; offCam(); camera.stop(); for (const id of [...views.keys()]) hide(id); off(); clearTimeout(listener); clearInterval(timer); };
   },
 };

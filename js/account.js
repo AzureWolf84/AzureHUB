@@ -1,5 +1,6 @@
 // Conta do Den. A chave que assina é deste aparelho e não sai dele; a chave que cifra os dados
 // passa de um aparelho a outro dentro do convite (QR Code), sem o servidor conseguir lê-la.
+import { on as alertsOn } from './alerts.js';
 import * as apps from './appsync.js';
 import { SERVER } from './config.js';
 import * as cat from './catalog.js';
@@ -256,7 +257,7 @@ export function sync() {
 const newSummary = () => me.daySync.some((id) => { try { return JSON.parse(lsGet(RESUMO + id)).em > (me.daySent?.[id] || 0); } catch { return false; } });
 let onRing = () => {}, onInbox = () => {};
 export async function beat() {
-  if (!me || me.state !== 'on' || document.hidden || !navigator.onLine) return;
+  if (!me || me.state !== 'on' || (document.hidden && !alertsOn()) || !navigator.onLine) return;
   let battery = '';
   try { const b = await navigator.getBattery(); battery = `${Math.round(b.level * 100)}%${b.charging ? ', carregando' : ''}`; } catch { /* nem todo navegador informa */ }
   try {
