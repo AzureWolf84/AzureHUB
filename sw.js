@@ -1,6 +1,6 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.8.0`;
+const CACHE = `${PREFIX}1.9.0`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
 const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2',
   ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota'].map((n) => `./js/${n}.js`),

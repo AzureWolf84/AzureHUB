@@ -1,6 +1,6 @@
 // Leitura pública do GitHub, sem senha. O limite é de 60 consultas por hora, então tudo é guardado.
 import { OWNER, BASE } from './data.js';
-import { SITE, cached, saveCache, items } from './catalog.js';
+import { SITE, cached, saveCache, items, safeUrl } from './catalog.js';
 const API = `https://api.github.com/repos/${OWNER}`, RAW = `https://raw.githubusercontent.com/${OWNER}`;
 const HALF_HOUR = 18e5, SELF = 'AzureHUB';
 const PLAIN = { 'Add files via upload': 'Arquivos atualizados', 'Initial commit': 'Primeira versão publicada' };
@@ -56,6 +56,49 @@ export function refresh(force = false) {
   running ??= doRefresh(last).finally(() => { running = null; });
   return running;
 }
+/* Repositórios privados: só com o token do dono, guardado neste aparelho e fora do backup.
+   Basta a permissão Metadata (leitura): nome, descrição e o campo Website, nunca o código. */
+const TOKEN = 'azure-den.gh-token';
+export const hasToken = () => { try { return !!localStorage.getItem(TOKEN); } catch { return false; } };
+export const validToken = (t) => /^github_pat_[A-Za-z0-9_]{20,250}$/.test(t);
+export async function setToken(value) {
+  const t = String(value).trim();
+  if (!validToken(t)) throw new Error('Use um token do tipo "fine-grained", que começa com github_pat_.');
+  localStorage.setItem(TOKEN, t);
+  await running?.catch(() => {});
+}
+export async function dropToken() {
+  try { localStorage.removeItem(TOKEN); } catch { /* sem acesso */ }
+  await running?.catch(() => {});
+  await saveCache({ id: 'private', list: [], pending: [], error: '' });
+}
+export const privateState = () => cached('private') || { list: [], pending: [], error: '' };
+export function privateEntry(r) {
+  const url = safeUrl(r.homepage || '');
+  if (!url) return null;
+  const words = r.name.replace(/[-_]+/g, ' ').trim();
+  return { id: `gh:${r.name}`, name: words.charAt(0).toUpperCase() + words.slice(1), source: new URL(url).hostname.endsWith('.lovable.app') ? 'Lovable' : 'GitHub',
+    about: String(r.description || '').slice(0, 140), url, updated: r.pushed_at, locked: true };
+}
+async function readPrivate() {
+  let token = ''; try { token = localStorage.getItem(TOKEN) || ''; } catch { /* sem acesso */ }
+  if (!token) return null;
+  const prev = privateState();
+  try {
+    const rows = [];
+    for (let page = 1; page <= 5; page++) {
+      const r = await fetch(`https://api.github.com/user/repos?visibility=private&affiliation=owner&per_page=100&page=${page}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(12000) });
+      if (r.status === 401) return { ...prev, id: 'private', error: 'O GitHub recusou o token. Ele pode ter vencido ou sido apagado.' };
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const part = await r.json(); rows.push(...part);
+      if (part.length < 100) break;
+    }
+    const repos = rows.filter((r) => r && r.private && !r.fork && !r.archived && r.owner?.login === OWNER && r.name !== SELF);
+    const list = repos.map(privateEntry).filter(Boolean);
+    return { id: 'private', list, pending: repos.filter((r) => !safeUrl(r.homepage || '')).map((r) => r.name), error: '' };
+  } catch { return { ...prev, id: 'private', error: 'Não consegui consultar os repositórios privados agora.' }; }
+}
+
 async function doRefresh(last) {
   const raw = await read(`https://api.github.com/users/${OWNER}/repos?per_page=100&type=owner&sort=pushed`);
   if (!Array.isArray(raw)) throw new Error('resposta inesperada');
@@ -73,8 +116,9 @@ async function doRefresh(last) {
     if (!version) { history = parseCommits(await read(`${API}/${r.name}/commits?per_page=12`).catch(() => [])); version = versionOf(history, sw); }
     return { id, updated: r.pushed_at, history, version, partial: !history.length };
   }));
-  const fresh = detected.filter((d) => !old.has(d.repo));
-  await saveCache({ id: 'github', at: Date.now() }, { id: 'detected', list: detected }, ...live.filter(Boolean));
+  const before = new Set(privateState().list.map((d) => d.id)), priv = await readPrivate();
+  const fresh = [...detected.filter((d) => !old.has(d.repo)), ...(priv?.list || []).filter((d) => !before.has(d.id))];
+  await saveCache({ id: 'github', at: Date.now() }, { id: 'detected', list: detected }, ...(priv ? [priv] : []), ...live.filter(Boolean));
   return { fresh: true, added: last ? fresh : [] };
 }
 // O histórico por gravações só é buscado quando a ficha abre, para poupar o limite.

@@ -2,10 +2,11 @@ import { WOLVES, wolfSvg } from './wolves.js';
 import { get, set } from './prefs.js';
 import { ICONS } from './icons.js';
 import * as cat from './catalog.js';
+import * as gh from './github.js';
 import { appsScreen, iconOf } from './screens-apps.js';
 import { applyTheme } from './theme.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 import * as lock from './lock.js';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
@@ -44,6 +45,11 @@ const ajustes = {
     <section><h3>Bloqueio por biometria</h3><p>Pede a digital, o rosto ou a senha da tela após 5 minutos fora do Den e sempre que abrir Prosperity ou GestaçãoCare. Vale só dentro do Den: quem abrir o app pelo endereço direto não passa por ele.</p>
     <p id="lock-state" role="status"></p><div class="row"><button type="button" class="btn alt" id="lock-toggle" hidden></button></div></section>
     <section><h3>Resumo do dia</h3><p>Escolha quais apps mostram dados no início.</p><div class="row"><button type="button" class="btn alt" data-go="resumo">Escolher apps</button></div></section>
+    <section><h3>Repositórios privados</h3><p>Inclui sozinho no catálogo os repositórios privados que têm o endereço do app no campo Website do GitHub. O token fica só neste aparelho e não entra no backup.</p>
+    <p>No GitHub: Settings, Developer settings, Fine-grained tokens. Escolha All repositories e apenas a permissão Metadata, somente leitura. Os apps publicados no mesmo endereço do Den conseguem ler o que ele guarda, por isso não dê outras permissões.</p>
+    <form id="gh-form" class="form" autocomplete="off"><label class="field">Token<input id="gh-token" type="password" autocomplete="off" spellcheck="false" maxlength="260" placeholder="github_pat_"></label>
+    <div class="row"><button class="btn" id="gh-on">Ligar detecção</button><button type="button" class="btn danger" id="gh-off" hidden>Apagar token</button></div></form>
+    <p id="gh-state" role="status"></p></section>
     <section><h3>Favoritos do início</h3><p>A ordem daqui é a ordem dos ícones. Cabem ${cat.MAX_FAVS}.</p><ul class="order" id="fav-order"></ul></section>
     <section><h3>Seu catálogo</h3><p>Guarda projetos adicionados, fichas editadas e pendências. Fica só neste navegador até a etapa 4.</p>
     <div class="row"><button type="button" class="btn alt" id="cat-import">Importar catálogo</button><button type="button" class="btn alt" id="cat-export">${framed ? 'Copiar catálogo' : 'Exportar catálogo'}</button><input type="file" id="cat-file" accept=".json,application/json" hidden></div></section>
@@ -72,6 +78,19 @@ const ajustes = {
       catch { paintLock('O bloqueio não foi ativado. Confira se o aparelho tem bloqueio de tela.'); }
     });
     paintLock();
+    const ghState = el.querySelector('#gh-state'), ghOff = el.querySelector('#gh-off'), ghInput = el.querySelector('#gh-token');
+    const paintGh = (text) => {
+      const on = gh.hasToken(), p = gh.privateState(); ghOff.hidden = !on;
+      ghState.textContent = text ?? (!on ? 'Desligada.' : p.error || `Ligada. ${p.list.length} no catálogo.${p.pending.length ? ` Sem endereço no campo Website: ${p.pending.join(', ')}.` : ''}`);
+    };
+    el.querySelector('#gh-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { await gh.setToken(ghInput.value); } catch (x) { paintGh(x.message || 'O navegador não permitiu salvar.'); return; }
+      ghInput.value = ''; paintGh('Consultando o GitHub.');
+      try { await gh.refresh(true); paintGh(); } catch { paintGh('Token salvo. O GitHub não respondeu; tento de novo na próxima abertura.'); }
+    });
+    ghOff.addEventListener('click', async () => { await gh.dropToken(); paintGh('Token apagado deste aparelho. Para invalidar, apague também no GitHub.'); });
+    paintGh();
     const order = el.querySelector('#fav-order'), file = el.querySelector('#cat-file');
     const draw = () => {
       const f = cat.favs();
