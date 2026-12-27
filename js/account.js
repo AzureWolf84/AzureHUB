@@ -1,5 +1,6 @@
 // Conta do Den. A chave que assina é deste aparelho e não sai dele; a chave que cifra os dados
 // passa de um aparelho a outro dentro do convite (QR Code), sem o servidor conseguir lê-la.
+import * as apps from './appsync.js';
 import { SERVER } from './config.js';
 import * as cat from './catalog.js';
 import * as days from './day.js';
@@ -38,7 +39,7 @@ const listeners = new Set();
 export const onAccount = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 const changed = () => { for (const fn of listeners) fn(); };
 export const enabled = !!SERVER;
-export const info = () => me && { deviceId: me.deviceId, role: me.role, name: me.name, state: me.state, recovery: me.recovery || '', daySync: me.daySync || [] , syncedAt: me.syncedAt || 0, problem: me.problem || '' };
+export const info = () => me && { deviceId: me.deviceId, role: me.role, name: me.name, state: me.state, recovery: me.recovery || '', daySync: me.daySync || [], apps: me.apps || {}, syncedAt: me.syncedAt || 0, problem: me.problem || '' };
 const save = async () => { if (me) await store('readwrite', (s) => { s.put(me, 'me'); }); };
 
 async function newIdentity() {
@@ -82,7 +83,7 @@ const ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function recoveryCode() { const u = random(32); return Array.from({ length: 32 }, (_, i) => ABC[u[i] % 32]).join('').replace(/(.{4})(?=.)/g, '$1-'); }
 const normal = (code) => String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-async function connected(identity, extra) { me = { ...identity, state: 'on', cursor: 0, synced: {}, daySync: [], ...extra }; await save(); changed(); }
+async function connected(identity, extra) { me = { ...identity, state: 'on', cursor: 0, synced: {}, daySync: [], apps: {}, ...extra }; await save(); changed(); }
 
 export async function create(setup, name, kind) {
   const who = await newIdentity(), vault = random(32), code = recoveryCode(), secret = enc.encode(normal(code));
@@ -165,6 +166,20 @@ export async function setDaySync(id, on) {
   await save(); changed(); await sync();
 }
 
+// Liga ou desliga, neste aparelho, o envio dos dados de um app.
+export async function setAppSync(id, on) {
+  me.apps = me.apps || {};
+  if (on) me.apps[id] = { on: true, cursor: 0, synced: {}, note: '' }; else delete me.apps[id];
+  await save(); changed(); await sync();
+}
+const appTools = () => ({ call, digest,
+  seal: (text, key) => seal(me.vault, enc.encode(text), key),
+  open: async (data, key) => dec.decode(await unseal(me.vault, data, key)) });
+async function appsOnce() {
+  if (!me || me.state !== 'on' || me.role !== 'dono' || !Object.keys(me.apps || {}).length) return;
+  await apps.run(me.apps, appTools()); me.syncedAt = Date.now(); await save(); changed();
+}
+
 async function apply(row) {
   const { key, deleted } = row;
   const value = deleted ? null : JSON.parse(dec.decode(await unseal(me.vault, row.data, key)));
@@ -191,6 +206,8 @@ async function once() {
       since = row.seq;
       // Releitura para buscar resumos: o resto, que já foi aplicado, não é aplicado de novo.
       if (row.seq <= floor && !row.key.startsWith('resumo:')) continue;
+      // Dados de dentro dos apps têm a própria passada (appsync.js).
+      if (row.key.startsWith('app:')) { me.cursor = Math.max(me.cursor, row.seq); continue; }
       const mine = dirty.has(row.key) && me.synced[row.key] !== undefined;
       if (!mine && !gone.includes(row.key)) {
         try {
@@ -225,7 +242,7 @@ let running = null, again = false;
 export function sync() {
   if (running) { again = true; return running; }
   running = (async () => {
-    try { do { again = false; await once(); if (me?.problem) { me.problem = ''; await save(); changed(); } } while (again); }
+    try { do { again = false; await once(); await appsOnce(); if (me?.problem) { me.problem = ''; await save(); changed(); } } while (again); }
     catch (e) { if (me) { me.problem = why(e); me.daySent = {}; await save(); changed(); } }
     finally { running = null; }
   })();
@@ -243,7 +260,7 @@ export async function beat() {
     const r = await call('beat', { battery, net: navigator.connection?.effectiveType || '' });
     if (r.name !== me.name || r.role !== me.role) { me.name = r.name; me.role = r.role; await save(); changed(); }
     if (r.ring) onRing();
-    if (me.role === 'dono' && (r.seq > me.cursor || newSummary() || Date.now() - (me.syncedAt || 0) > 5 * 60e3)) await sync();
+    if (me.role === 'dono' && (r.seq > me.cursor || newSummary() || Date.now() - (me.syncedAt || 0) > 5 * 60e3 || await apps.pending(me.apps || {}, digest))) await sync();
   } catch { /* tenta de novo no próximo ciclo */ }
 }
 export async function start(ringer) {

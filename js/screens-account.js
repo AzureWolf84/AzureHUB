@@ -1,4 +1,5 @@
 // Tela Aparelhos com a conta ligada, convite por QR Code e aviso de "fazer tocar".
+import { SYNC_APPS } from './appsync.js';
 import qrcode from './vendor/qrcode.js';
 import * as acc from './account.js';
 import * as days from './day.js';
@@ -40,6 +41,7 @@ export function accountScreen(kind) {
         const url = `${location.origin}${location.pathname}#par=${inv.code}`;
         return `<div class="invite">${qrSvg(url)}<p>Vale por 2 minutos e um único aparelho.</p><div class="row"><button type="button" class="btn alt" data-do="copy">Copiar convite</button><button type="button" class="btn alt" data-do="close">Fechar</button></div></div>`;
       }
+      const appRows = (me) => Object.entries(SYNC_APPS).map(([id, a]) => { const st = me.apps[id]; return `<li><label class="check"><input type="checkbox" data-appsync="${id}" ${st ? 'checked' : ''}><span>${esc(a.name)}${st?.count !== undefined ? ` (${st.count} itens)` : ''}</span></label>${st?.note ? `<p class="hint">${esc(st.note)}</p>` : ''}</li>`; }).join('');
       function inside(me) {
         if (me.recovery) return `<section><h3>Guarde o código de recuperação</h3><p>Ele aparece só agora. Sem ele e sem nenhum aparelho conectado, os dados da conta não voltam.</p><p class="code long" data-code>${me.recovery}</p><div class="row"><button type="button" class="btn alt" data-do="copy-code">Copiar</button><button type="button" class="btn" data-do="seen">Já guardei</button></div></section>`;
         const owner = me.role === 'dono';
@@ -47,7 +49,7 @@ export function accountScreen(kind) {
           <div class="row">${owner && d.deviceId !== me.deviceId ? `<button type="button" class="btn alt small" data-do="ring" data-id="${esc(d.deviceId)}">Tocar</button>` : ''}<button type="button" class="btn alt small" data-do="remove" data-id="${esc(d.deviceId)}">${confirm === d.deviceId ? 'Tocar de novo para confirmar' : d.deviceId === me.deviceId ? 'Sair da conta' : 'Remover'}</button></div></li>`).join('');
         const dayRows = days.granted().map((id) => { const i = bySlugOf(id); return i ? `<li><label class="check"><input type="checkbox" data-daysync="${id}" ${me.daySync.includes(id) ? 'checked' : ''}><span>${esc(i.name)}</span></label></li>` : ''; }).join('');
         return `<section><h3>Aparelhos da conta</h3>${me.problem ? `<p class="note">${esc(me.problem)}</p>` : ''}<ul class="devices">${rows || '<li>Lendo</li>'}</ul>${owner ? invitePanel() : '<p class="hint">Aparelho restrito: abre os apps e não recebe dados da conta.</p>'}</section>
-          ${owner ? `<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
+          ${owner ? `<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><h4>Dados de dentro dos apps</h4><p>Ligado, os dados deixam de ficar só neste aparelho: vão cifrados para a sua conta. Ligue nos dois. Faça um backup antes.</p><ul class="order">${appRows(me)}</ul><h4>Resumo de Seu dia</h4><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
           <section><h3>Registro</h3><ul class="lines">${(log || []).map((r) => `<li><span>${esc(r.what)}</span><small>${esc(r.who)}, ${new Date(r.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`).join('')}</ul></section>` : ''}`;
       }
       let last = '';
@@ -85,7 +87,7 @@ export function accountScreen(kind) {
           document.activeElement?.blur(); last = ''; if (kindName === 'recover') await acc.sync(); await load();
         } catch (x) { ctx.toast(acc.why(x)); button.disabled = false; }
       });
-      box.addEventListener('change', async (e) => { const id = e.target.dataset.daysync; if (id) await acc.setDaySync(id, e.target.checked); });
+      box.addEventListener('change', async (e) => { const id = e.target.dataset.daysync, app = e.target.dataset.appsync; if (id) await acc.setDaySync(id, e.target.checked); else if (app) await acc.setAppSync(app, e.target.checked); });
       box.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-do]'); if (!b) return; const what = b.dataset.do, id = b.dataset.id;
         const copy = async (t) => { try { await navigator.clipboard.writeText(t); ctx.toast('Copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } };
