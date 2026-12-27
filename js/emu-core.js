@@ -38,13 +38,15 @@ async function nes(game, rom, canvas, audio) {
     node.connect(audio.destination);
   }
   const code = { a: 0, b: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7 };
-  const flush = async () => { if (dirty) { dirty = false; await games.write(game.id, 'ram', ram); } };
+  // Se a gravação falhar, o progresso continua pendente para a próxima tentativa.
+  const flush = async () => { if (!dirty) return; dirty = false; try { await games.write(game.id, 'ram', ram); } catch (e) { dirty = true; throw e; } };
   return {
     step: 1000 / 60.0988,
     frame: () => core.frame(),
     press: (key, on) => core[on ? 'buttonDown' : 'buttonUp'](1, code[key]),
     state: () => JSON.stringify(core.toJSON()),
-    restore: (s) => { core.fromJSON(JSON.parse(s)); },
+    // Voltar ao ponto também volta a memória do cartucho: o que será gravado tem de acompanhar.
+    restore: (s) => { core.fromJSON(JSON.parse(s)); if (ram) { for (let i = 0; i < ram.length; i++) ram[i] = core.cpu.mem[0x6000 + i]; dirty = true; } },
     flush,
     stop: async () => { node?.disconnect(); await flush(); },
   };
@@ -66,7 +68,7 @@ async function gameboy(game, rom, canvas, audio) {
   core.start(core.cartridge);
   core.stopEmulator = 1; core.isOn = true;
   const action = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'A', b: 'B', select: 'Select', start: 'Start' };
-  const flush = async () => { for (const [part, value] of pending) { pending.delete(part); await games.write(game.id, part, value); } };
+  const flush = async () => { for (const [part, value] of pending) { await games.write(game.id, part, value); if (pending.get(part) === value) pending.delete(part); } };
   return {
     step: 8,
     frame: () => core.run(),
