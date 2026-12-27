@@ -265,7 +265,7 @@ export async function beat() {
     if (r.name !== me.name || r.role !== me.role) { me.name = r.name; me.role = r.role; await save(); changed(); }
     if (r.ring) onRing();
     if ((r.inbox || 0) > (me.inboxSeen || 0)) { me.inboxSeen = r.inbox; await save(); onInbox(); }
-    if (me.role === 'dono' && Date.now() - devicesAt > 10 * 60e3) await newcomers();
+    if (me.role === 'dono' && Date.now() - devicesAt > 10 * 60e3) await newcomers().catch(() => {});   // falha aqui não trava a sincronização
     if (me.role === 'dono' && (r.seq > me.cursor || newSummary() || Date.now() - (me.syncedAt || 0) > 5 * 60e3 || await apps.pending(me.apps || {}, digest))) await sync();
   } catch { /* tenta de novo no próximo ciclo */ }
 }
