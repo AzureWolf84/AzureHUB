@@ -6,6 +6,7 @@ import { esc } from './catalog.js';
 const BOX = 'den-compartilhado';
 const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
 const when = (t) => new Date(t).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const thumb = (d) => (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(d.thumb || '') ? `<img class="thumb" src="${d.thumb}" alt="">` : '');
 const link = (text) => { const m = String(text).match(/https?:\/\/[^\s<>"']+/); return m ? m[0] : ''; };
 
 async function takeShared() {
@@ -46,7 +47,7 @@ export const filesScreen = {
     const problem = (t) => { const p = $('[data-problem]'); p.textContent = t; p.hidden = !t; };
 
     function draw() {
-      const html = items.map((d) => `<li class="device"><div><b>${esc(d.kind === 'arquivo' ? d.name : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
+      const html = items.map((d) => `<li class="device">${thumb(d)}<div><b>${esc(d.kind === 'arquivo' ? d.name : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
         <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
       if (html !== last) { last = html; $('[data-list]').innerHTML = html; }
     }
@@ -58,6 +59,10 @@ export const filesScreen = {
       } catch (e) { problem(acc.why(e)); }
     }
     let kept = [], lastJobs = '', seen = '';
+    const views = new Map();
+    const kind = (k) => ['image', 'video', 'audio'].find((t) => String(k.type).startsWith(`${t}/`));
+    const view = (k) => { const v = views.get(k.id); if (!v) return ''; const tag = kind(k); return tag === 'image' ? `<img class="view" src="${v}" alt="">` : `<${tag} class="view" src="${v}" controls playsinline></${tag}>`; };
+    const hide = (id) => { const v = views.get(id); if (v) { URL.revokeObjectURL(v); views.delete(id); } };
     const button = (act, id, label, alt = true) => `<button type="button" class="btn small${alt ? ' alt' : ''}" data-do="${act}" data-id="${esc(id)}">${label}</button>`;
     function drawJobs() {
       if (!alive) return;
@@ -73,7 +78,7 @@ export const filesScreen = {
         const live = direct.jobs.get(k.id);
         if (live && live.state === 'recebendo') continue;
         rows.push(`<li class="device"><div><b>${esc(k.name)}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
-          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div></li>`);
+          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
       }
       const html = rows.join('');
       if (html !== lastJobs) { lastJobs = html; $('[data-jobs]').innerHTML = html; $('[data-direct]').hidden = !html; }
@@ -123,8 +128,11 @@ export const filesScreen = {
         else if (what === 'j-retry') direct.retry(b.dataset.id);
         else if (what === 'j-cancel') direct.cancel(b.dataset.id);
         else if (what === 'j-save') await saveStored(kept.find((x) => x.id === b.dataset.id));
-        else if (what === 'j-del') {
-          if (confirm !== b.dataset.id) confirm = b.dataset.id; else { confirm = ''; await direct.discard(b.dataset.id); }
+        else if (what === 'j-view') {
+          const item = kept.find((x) => x.id === b.dataset.id);
+          if (views.has(item.id)) hide(item.id); else views.set(item.id, URL.createObjectURL(await direct.assemble(item)));
+        } else if (what === 'j-del') {
+          if (confirm !== b.dataset.id) confirm = b.dataset.id; else { confirm = ''; hide(b.dataset.id); await direct.discard(b.dataset.id); }
           await loadKept();
         } else if (what === 'del') {
           if (confirm !== d.id) confirm = d.id; else { confirm = ''; await acc.deleteDrop(d.id); }
@@ -145,6 +153,6 @@ export const filesScreen = {
       if (alive) await load();
     })();
     const timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
-    return () => { alive = false; off(); clearTimeout(listener); clearInterval(timer); };
+    return () => { alive = false; for (const id of [...views.keys()]) hide(id); off(); clearTimeout(listener); clearInterval(timer); };
   },
 };

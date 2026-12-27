@@ -273,6 +273,17 @@ export async function sendText(text, to) {
   const id = hex(random(16));
   await call('dropSend', { id, to, kind: 'texto', data: await seal(me.vault, enc.encode(JSON.stringify({ text })), `drop:${id}`) });
 }
+// Miniatura pequena, que viaja cifrada junto do nome: o destino a vê sem baixar o arquivo.
+async function thumbnail(file) {
+  if (!file.type.startsWith('image/')) return '';
+  try {
+    const bitmap = await createImageBitmap(file, { resizeWidth: 96, resizeQuality: 'medium' });
+    const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: Math.min(bitmap.height, 160) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0); bitmap.close();
+    const url = canvas.toDataURL('image/jpeg', 0.6);
+    return url.length < 12000 ? url : '';
+  } catch { return ''; }
+}
 export async function sendFile(file, to) {
   if (file.size > FILE_MAX) throw new Refused('grande');
   const id = hex(random(16)), iv = random(12);
@@ -282,7 +293,7 @@ export async function sendFile(file, to) {
   const { url } = await call('dropUpload', { size: body.size });
   let stored;
   try { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body }); if (!r.ok) throw new Error('falha'); stored = await r.json(); } catch { throw new Refused('rede'); }
-  await call('dropSend', { id, to, kind: 'arquivo', file: stored.storageId, data: await seal(me.vault, enc.encode(JSON.stringify({ name: file.name.slice(0, 180), type: file.type.slice(0, 80), size: file.size })), `drop:${id}`) });
+  await call('dropSend', { id, to, kind: 'arquivo', file: stored.storageId, data: await seal(me.vault, enc.encode(JSON.stringify({ name: file.name.slice(0, 180), type: file.type.slice(0, 80), size: file.size, thumb: await thumbnail(file) })), `drop:${id}`) });
 }
 export async function listDrops() {
   const out = [];
