@@ -8,6 +8,9 @@ export const SYNC_APPS = {
   garagem: { name: 'Garagem', doc: 'civicGarageData_v1', channel: 'garagem-familia-sync', hard: [], copyOnConflict: [],
     stores: ['vehicles', 'maintenance', 'fuel', 'expenses', 'plannedServices', 'odometers', 'recurring', 'checklist', 'readings', 'timedRuns'],
     hint: 'Fotos, anexos, documentos, músicas e ajustes ficam em cada aparelho. Exclusão: apague nos dois.' },
+  // O Ponto monta o pacote e faz a mesclagem (o livro de integridade é dele). Aqui só se transporta.
+  ponto: { name: 'Registro de Ponto', db: 'ponto-den', stores: ['caixa'], inbox: true, flag: 'azure-den.sync.ponto', hard: [], copyOnConflict: [],
+    hint: 'Sem fotos, anexos e ajustes. O que chegar é confirmado dentro do Ponto. Exclusões não são repassadas.' },
 };
 // Referências a arquivos: só existem no aparelho de origem.
 const LOCAL_FIELDS = ['photoBlobId', 'photoDataUrl', 'attachments'];
@@ -25,12 +28,24 @@ async function openApp(app) {
   db.onversionchange = () => db.close();
   if (!app.stores.every((s) => db.objectStoreNames.contains(s))) { db.close(); return null; }
   const write = (store, fn) => { const tx = db.transaction(store, 'readwrite'); fn(tx.objectStore(store)); return done(tx); };
+  if (app.inbox) return openBox(db, write);
   return {
     rows: async (s) => req(db.transaction(s).objectStore(s).getAll()),
     put: (s, v) => write(s, (os) => os.put(v)),
     del: (s, id) => write(s, (os) => os.delete(id)),
     close: () => db.close(),
     changed: () => { if (app.channel && 'BroadcastChannel' in globalThis) { const c = new BroadcastChannel(app.channel); c.postMessage('changed'); c.close(); } },
+  };
+}
+/* Caixa de entrada e saída: cada aparelho publica o seu pacote e guarda o dos outros para o app revisar. */
+function openBox(db, write) {
+  const me = () => localStorage.getItem('ponto-aparelho');
+  return {
+    rows: async () => { const out = await req(db.transaction('caixa').objectStore('caixa').get('saida')); return out && me() ? [{ id: me(), sha: out.sha, texto: out.texto }] : []; },
+    put: async (s, v) => { if (v.id !== me()) await write(s, (os) => os.put({ id: `entrada:${v.id}`, sha: v.sha, texto: v.texto })); },
+    del: async () => {},
+    close: () => db.close(),
+    changed: () => {},
   };
 }
 const shared = (v) => Object.fromEntries(Object.entries(v).filter(([k]) => !LOCAL_FIELDS.includes(k)));
@@ -152,7 +167,7 @@ export async function run(state, tools) {
       }
       for (const k of gone) delete st.synced[k];
       st.note = big.length ? `Grande(s) demais, só neste aparelho: ${big.join(', ')}.` : '';
-      st.count = now.size - big.length;
+      st.count = app.inbox ? undefined : now.size - big.length;
     } finally {
       db.close();
       // O app aberto relê a tela.

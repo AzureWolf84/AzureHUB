@@ -72,6 +72,7 @@ async function call(op, body) {
   try { return await ask(me, op, body); } catch (e) { if (e.code === 'removido') await forget('removido'); throw e; }
 }
 export async function forget(problem = '') {
+  for (const app of Object.values(apps.SYNC_APPS)) if (app.flag) localStorage.removeItem(app.flag);
   me = null; await store('readwrite', (s) => { s.delete('me'); });
   try { for (const k of Object.keys(localStorage)) if (k.startsWith('azure-den.remoto.')) localStorage.removeItem(k); if (problem) localStorage.setItem('azure-den.conta.aviso', problem); } catch { /* sem acesso */ }
   changed(); days.refreshDay();
@@ -170,6 +171,8 @@ export async function setDaySync(id, on) {
 export async function setAppSync(id, on) {
   me.apps = me.apps || {};
   if (on) me.apps[id] = { on: true, cursor: 0, synced: {}, note: '' }; else delete me.apps[id];
+  const flag = apps.SYNC_APPS[id]?.flag; // o app só monta o pacote se estiver ligado
+  if (flag) { if (on) localStorage.setItem(flag, '1'); else localStorage.removeItem(flag); }
   await save(); changed(); await sync();
 }
 const appTools = () => ({ call, digest,
