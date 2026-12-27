@@ -148,7 +148,10 @@ document.addEventListener('contextmenu', (e) => { const b = e.target.closest('.a
 document.addEventListener('click', (e) => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
 
 const dock = $('dock');
-dock.innerHTML = `${[['inicio', 'Início'], ...Object.entries(SCREENS).map(([id, s]) => [id, s.title])].map(([id, t]) => `<button type="button" data-screen="${id}">${ICONS[id]}<span>${t}</span></button>`).join('')}<span class="running" id="running"></span>`;
+// O emulador fica ao lado de Apps, sempre à vista.
+const places = [['inicio', 'Início'], ...Object.entries(SCREENS).map(([id, s]) => [id, s.title])];
+places.splice(2, 0, ['emulador', 'Emulador']);
+dock.innerHTML = `${places.map(([id, t]) => `<button type="button" data-screen="${id}">${ICONS[id === 'emulador' ? 'jogar' : id]}<span>${t}</span></button>`).join('')}<span class="running" id="running"></span>`;
 dock.addEventListener('click', (e) => {
   const id = e.target.closest('button')?.dataset.screen; if (!id) return;
   if (id === 'inicio') { if (wm.isPhone() && fromHash()) location.hash = 'inicio'; else wm.home(); }
