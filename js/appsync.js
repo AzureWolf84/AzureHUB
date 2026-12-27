@@ -12,6 +12,45 @@ export const SYNC_APPS = {
   ponto: { name: 'Registro de Ponto', db: 'ponto-den', stores: ['caixa'], inbox: true, flag: 'azure-den.sync.ponto', hard: [], copyOnConflict: [],
     hint: 'Sem fotos, anexos e ajustes. O que chegar é confirmado dentro do Ponto. Exclusões não são repassadas.' },
 };
+Object.assign(SYNC_APPS, {
+  // Um registro por dia (chave: data). Mescla campo a campo: preenchimentos feitos em aparelhos diferentes se somam.
+  gestacao: { name: 'GestaçãoCare (dados de saúde)', db: 'GestacaoCareDB', stores: ['daily_records'], key: 'date', hard: [], copyOnConflict: [], merge: mergeDay,
+    hint: 'Os dados de saúde passam a sair do aparelho, cifrados. Metas e ajustes não vão. Apagar um dia ou um campo não é repassado: apague nos dois. Depois de sincronizar, feche e abra o app.' },
+  // Jogos: não há data de alteração, então junta pelo progresso.
+  racing: { name: 'Racing 2D', stores: ['progresso', 'recorde'], kv: true, noCount: true, hard: [], copyOnConflict: [], merge: mergeRacing,
+    hint: 'Nível, pistas, créditos, campeonato e recorde. Cor, som e câmbio ficam em cada aparelho.' },
+  warrior: { name: 'World Warrior', stores: ['trofeus', 'placar'], kv: true, noCount: true, hard: [], copyOnConflict: [], merge: mergeWarrior,
+    hint: 'Troféus e os 5 melhores placares.' },
+});
+
+const blank = (v) => v === null || v === undefined || v === '';
+/* Vale o mais novo, mas campo vazio nunca apaga campo preenchido. */
+function mergeDay(mine, theirs) {
+  const a = mine.updatedAt || '', b = theirs.updatedAt || '';
+  const mineWins = a !== b ? a > b : JSON.stringify(mine) > JSON.stringify(theirs);
+  const win = mineWins ? mine : theirs, lose = mineWins ? theirs : mine;
+  const value = { ...win };
+  for (const [k, v] of Object.entries(lose)) if (blank(value[k]) && !blank(v)) value[k] = v;
+  return value;
+}
+/* Dia com dois valores diferentes no mesmo campo, preenchidos sem um ver o do outro. */
+const clashes = (a, b) => Object.keys(a).some((k) => !['createdAt', 'updatedAt'].includes(k) && !blank(a[k]) && !blank(b[k]) && a[k] !== b[k]);
+function mergeRacing(mine, theirs, { conflict }) {
+  if (mine.id === 'recorde') return { id: 'recorde', best: Math.max(mine.best || 0, theirs.best || 0) };
+  const rank = (v) => (v.unlocked || 0) * 1000 + (v.level || 0) + (v.nitroLv || 0);
+  // Créditos se gastam: vale o lado que mudou; se os dois mudaram, o mais avançado (empate: o maior saldo).
+  let lead = theirs;
+  if (conflict) lead = rank(mine) !== rank(theirs) ? (rank(mine) > rank(theirs) ? mine : theirs)
+    : (mine.credits || 0) >= (theirs.credits || 0) ? mine : theirs;
+  const top = (k) => Math.max(mine[k] || 0, theirs[k] || 0);
+  return { id: 'progresso', level: top('level'), nitroLv: top('nitroLv'), unlocked: top('unlocked'), credits: lead.credits || 0, champ: lead.champ || null };
+}
+function mergeWarrior(mine, theirs) {
+  const list = [...(mine.list || []), ...(theirs.list || [])];
+  if (mine.id === 'trofeus') return { id: 'trofeus', list: [...new Set(list)].sort() };
+  const unique = new Map(list.map((x) => [`${x.score}|${x.name}`, x]));
+  return { id: 'placar', list: [...unique.entries()].sort(([ka, a], [kb, b]) => b.score - a.score || (ka < kb ? -1 : 1)).slice(0, 5).map(([, x]) => x) };
+}
 // Referências a arquivos: só existem no aparelho de origem.
 const LOCAL_FIELDS = ['photoBlobId', 'photoDataUrl', 'attachments'];
 // Item grande vai comprimido e em partes, em quantos envios precisar (teto: cerca de 10 MB já comprimido).
@@ -23,6 +62,7 @@ const done = (tx) => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.on
 /* Acesso aos dados de um app. Nunca cria o que o app ainda não criou. */
 async function openApp(app) {
   if (app.doc) return openDoc(app);
+  if (app.kv) return openKeys(KEYS[app.name]);
   if (!(await indexedDB.databases()).some((d) => d.name === app.db)) return null;
   const db = await req(indexedDB.open(app.db));
   db.onversionchange = () => db.close();
@@ -45,6 +85,36 @@ function openBox(db, write) {
     put: async (s, v) => { if (v.id !== me()) await write(s, (os) => os.put({ id: `entrada:${v.id}`, sha: v.sha, texto: v.texto })); },
     del: async () => {},
     close: () => db.close(),
+    changed: () => {},
+  };
+}
+/* Jogos: valores soltos no localStorage, apresentados como um registro por assunto. */
+const json = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const keep = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const list = (key) => ({
+  read: () => { const v = json(key); return Array.isArray(v) && v.length ? { list: v } : null; },
+  write: (v) => keep(key, v.list),
+});
+const KEYS = {
+  'Racing 2D': {
+    progresso: {
+      read: () => { const s = json('r2save'); return s ? { level: s.level || 1, nitroLv: s.nitroLv || 1, unlocked: s.unlocked || 0, credits: s.credits || 0, champ: s.champ || null } : null; },
+      // Só os campos de progresso: preferências do aparelho ficam como estão.
+      write: ({ id, ...v }) => keep('r2save', { ...json('r2save'), ...v }),
+    },
+    recorde: {
+      read: () => { const n = Number(localStorage.getItem('r2best')); return n > 0 ? { best: n } : null; },
+      write: (v) => localStorage.setItem('r2best', String(v.best)),
+    },
+  },
+  'World Warrior': { trofeus: list('ww16_trophies'), placar: list('ww16_scores') },
+};
+function openKeys(map) {
+  return {
+    rows: async (s) => { const v = map[s].read(); return v ? [{ id: s, ...v }] : []; },
+    put: async (s, v) => map[s].write(v),
+    del: async () => {},
+    close: () => {},
     changed: () => {},
   };
 }
@@ -72,9 +142,10 @@ function openDoc(app) {
 async function readAll(db, app, digest) {
   const out = new Map();
   for (const s of app.stores) for (const v of await db.rows(s)) {
-    if (typeof v?.id !== 'string' || v.id.length > 80) continue;
+    const rid = v?.[app.key || 'id'];
+    if (typeof rid !== 'string' || rid.length > 80) continue;
     const text = JSON.stringify(v);
-    out.set(`${s}:${v.id}`, { value: v, text, hash: await digest(text) });
+    out.set(`${s}:${rid}`, { value: v, text, hash: await digest(text) });
   }
   return out;
 }
@@ -166,8 +237,9 @@ export async function run(state, tools) {
         for (const u of sending) if (u.hash) st.synced[u.k] = u.hash;
       }
       for (const k of gone) delete st.synced[k];
-      st.note = big.length ? `Grande(s) demais, só neste aparelho: ${big.join(', ')}.` : '';
-      st.count = app.inbox ? undefined : now.size - big.length;
+      st.note = big.length ? `Grande(s) demais, só neste aparelho: ${big.join(', ')}.`
+        : st.clash?.length ? `Confira: preenchido diferente nos dois aparelhos, valeu o mais recente (${st.clash.join(', ')}).` : '';
+      st.count = app.inbox || app.noCount ? undefined : now.size - big.length;
     } finally {
       db.close();
       // O app aberto relê a tela.
@@ -201,11 +273,20 @@ async function merge(db, app, st, local, row, k, tools, parts) {
       value = JSON.parse(text);
     }
   } catch { return false; }
-  if (value?.id !== rid) return false;
+  if (value?.[app.key || 'id'] !== rid) return false;
   const hash = await tools.digest(text);
   if (mine?.hash === hash) { st.synced[k] = hash; return false; }
-  if (st.synced[k] === hash) return false;
   const conflict = mine && (edited || st.synced[k] === undefined);
+  if (mine && app.merge) {
+    // Junta os dois; se o resultado difere do que chegou, é enviado logo abaixo.
+    const merged = app.merge(mine.value, value, { conflict }), mergedText = JSON.stringify(merged);
+    if (conflict && app.merge === mergeDay && clashes(mine.value, value)) st.clash = [...new Set([...(st.clash || []), rid.split('-').reverse().join('/')])].slice(-5);
+    st.synced[k] = hash;
+    if (mergedText === mine.text) return false;
+    await db.put(store, merged); local.set(k, { value: merged, text: mergedText, hash: await tools.digest(mergedText) });
+    return true;
+  }
+  if (st.synced[k] === hash) return false;
   const keepMine = conflict && (mine.value.updatedAt || '') >= (value.updatedAt || '');
   if (conflict && app.copyOnConflict.includes(store)) {
     const loser = keepMine ? value : mine.value;
