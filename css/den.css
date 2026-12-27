@@ -406,28 +406,49 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .emu .screen{display:flex;justify-content:center;background:#000;border-radius:14px;overflow:hidden}
 .emu canvas{display:block;width:auto;height:auto;max-width:100%;image-rendering:pixelated}
 .emu .screen canvas{width:100%;max-height:36vh;object-fit:contain}
-.emu .pads{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"dpad . ab" "mid mid mid";align-items:center;gap:12px;margin-top:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+.emu .screen canvas[hidden]{display:none}
+/* o quadro não recebe toque nem foco: teclado e botões continuam no Den */
+.emu .screen iframe{display:block;border:0;width:100%;aspect-ratio:var(--ratio,4/3);max-height:40vh;pointer-events:none}
+.emu .pads{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"sh sh sh" "dpad . ab" "mid mid mid";align-items:center;gap:10px 8px;margin-top:12px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.emu .pads[hidden]{display:none}
 .emu .k{min-width:52px;min-height:52px;border:2px solid var(--line);border-radius:14px;background:var(--panel-2);font-weight:700;touch-action:none}
-.emu .k.on{background:var(--accent);color:var(--on-accent)}
-.emu .dpad{grid-area:dpad;display:grid;grid-template:". u ." 52px "l . r" 52px ". d ." 52px/52px 52px 52px}
-.emu .k-up{grid-area:u}.emu .k-left{grid-area:l}.emu .k-right{grid-area:r}.emu .k-down{grid-area:d}
+.emu .k.on{background:var(--accent);color:var(--on-accent);transform:scale(.93)}
+/* direcional único: a direção vem do ângulo do dedo */
+.emu .dpad{grid-area:dpad;display:grid;grid-template:". u ." 1fr "l . r" 1fr ". d ." 1fr/1fr 1fr 1fr;width:min(156px,40vw);aspect-ratio:1;border-radius:50%;background:var(--panel-2);border:2px solid var(--line);touch-action:none;cursor:pointer}
+.emu .dpad i{display:flex;align-items:center;justify-content:center;font-style:normal;border-radius:12px;pointer-events:none}
+.emu .dpad i.on{background:var(--accent);color:var(--on-accent)}
+.emu [data-dir=up]{grid-area:u}.emu [data-dir=left]{grid-area:l}.emu [data-dir=right]{grid-area:r}.emu [data-dir=down]{grid-area:d}
 .emu .ab{grid-area:ab;display:flex;gap:12px}
-.emu .ab .k{width:64px;height:64px;border-radius:50%}
-.emu .k-b{margin-top:28px}
-.emu .mid{grid-area:mid;display:flex;justify-content:center;gap:12px}
+.emu .ab .k{width:64px;height:64px;border-radius:50%;padding:0}
+.emu .ab.two .k-b{margin-top:28px}
+.emu .ab.diamond{display:grid;grid-template:". x ." 52px "y . a" 52px ". b ." 52px/52px 52px 52px;gap:0}
+.emu .ab.diamond .k{width:52px;height:52px}
+.emu .ab.diamond .k-x{grid-area:x}.emu .ab.diamond .k-y{grid-area:y}.emu .ab.diamond .k-a{grid-area:a}.emu .ab.diamond .k-b{grid-area:b}
+.emu .ab.six{display:grid;grid-template-columns:repeat(3,52px);gap:10px 6px}
+.emu .ab.six .k{width:52px;height:52px}
+.emu .sh{grid-area:sh;display:flex;justify-content:space-between;gap:10px}
+.emu .sh div{display:flex;gap:8px}
+.emu .sh .k{min-height:44px;min-width:66px}
+.emu .mid{grid-area:mid;display:flex;justify-content:center;gap:16px}
 .emu .mid .k{min-height:44px;padding:0 16px}
+.emu .bios{margin-top:14px}
 .emu .tools2{justify-content:center}
 .emu .btn[hidden]{display:none}
 /* celular deitado: direcional à esquerda, jogo no meio, botões à direita */
 @media(orientation:landscape) and (max-height:560px){
-  .emu .play:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"dpad screen ab" "dpad mid ab" "tools tools tools";align-items:center;gap:8px}
+  .emu .play:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"sh sh sh" "dpad screen ab" "dpad mid ab" "tools tools tools";align-items:center;gap:8px}
+  .emu .play.nopads:not([hidden]){grid-template-columns:minmax(0,1fr);grid-template-areas:"screen" "tools"}
   .emu .pads{display:contents}
   .emu .screen{grid-area:screen}
   .emu .screen canvas{max-height:52vh}
+  .emu .screen iframe{max-height:52vh}
   .emu .tools2{grid-area:tools}
-  .emu .play:fullscreen:not([hidden]){grid-template-rows:minmax(0,1fr) auto auto}
+  .emu .play:fullscreen:not([hidden]){grid-template-rows:auto minmax(0,1fr) auto auto}
+  .emu .play.nopads:fullscreen:not([hidden]){grid-template-rows:minmax(0,1fr) auto}
+  .emu .play:fullscreen .screen iframe{height:100%;max-height:66vh;aspect-ratio:auto}
+  .emu .play.nopads:fullscreen .screen canvas,.emu .play.nopads:fullscreen .screen iframe{max-height:84vh}
   .emu .play:fullscreen .screen{align-self:stretch;min-height:0}
   .emu .play:fullscreen .screen canvas{height:100%;max-height:66vh}
 }
 .emu .play:fullscreen{background:var(--panel);color:var(--ink);padding:12px;overflow:auto}
-@media(orientation:portrait){.emu .play:fullscreen .screen canvas{max-height:46vh}}
+@media(orientation:portrait){.emu .play:fullscreen .screen canvas,.emu .play:fullscreen .screen iframe{max-height:46vh}}

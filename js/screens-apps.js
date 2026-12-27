@@ -58,7 +58,7 @@ export const appsScreen = {
   title: 'Apps', size: [980, 640],
   html: () => `<div class="tools"><label class="find">${ICONS.busca}<input id="apps-find" type="search" placeholder="Procurar app" aria-label="Procurar app" autocomplete="off"></label>
     <div class="toggle" role="group" aria-label="Exibição"><button type="button" data-view="cards" aria-label="Cartões" title="Cartões">${ICONS.cards}</button><button type="button" data-view="icons" aria-label="Ícones" title="Ícones">${ICONS.apps}</button></div>
-    <button type="button" class="btn" data-new>Adicionar</button></div><div class="chips" role="group" aria-label="Categoria"></div><div class="row emu-entry" hidden><button type="button" class="btn alt" data-emu>Abrir o emulador (NES e Game Boy)</button></div><div class="results"></div>
+    <button type="button" class="btn" data-new>Adicionar</button></div><div class="chips" role="group" aria-label="Categoria"></div><div class="row emu-entry" hidden><button type="button" class="btn alt" data-emu>Abrir o emulador</button></div><div class="results"></div>
     <p class="hint"><span class="fresh"></span> <button type="button" class="link" data-refresh>Conferir agora</button></p>`,
   wire(el, ctx) {
     const input = el.querySelector('#apps-find'); input.value = term;

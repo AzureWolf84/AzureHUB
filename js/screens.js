@@ -11,7 +11,7 @@ import * as acc from './account.js';
 import * as lock from './lock.js';
 import { accountScreen } from './screens-account.js';
 
-export const VERSION = '1.22.1';
+export const VERSION = '1.23.0';
 import { backupScreen } from './screens-backup.js';
 const soon = (name, title, text) => `<div class="soon">${ICONS[name]}<div><h3>${title}</h3><p>${text}</p></div></div>`;
 const radios = (key, options) => options.map(([v, label]) => `<label class="choice"><input type="radio" name="${key}" value="${v}" id="${key}-${v}" ${get(key) === v ? 'checked' : ''}><span>${label}</span></label>`).join('');

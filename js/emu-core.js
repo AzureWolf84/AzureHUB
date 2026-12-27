@@ -1,8 +1,8 @@
-// Une os dois núcleos numa só interface: frame(), press(), flush(), stop(). Só o NES tem state()/restore():
-// o núcleo de Game Boy não implementa a volta a um ponto, e nele vale o salvamento do próprio jogo.
+// Uma só interface para todos os consoles: press(), flush(), stop(); state()/restore() onde houver volta a um ponto.
+// NES e Game Boy rodam aqui (frame() a cada passo); GBA, SNES, Mega Drive e PlayStation rodam sozinhos na
+// página isolada emu/run.html (sem frame(); têm pause() e sound()). O Game Boy não implementa a volta a um ponto.
 import * as games from './games.js';
 
-export const KEYS = ['up', 'down', 'left', 'right', 'a', 'b', 'select', 'start'];
 const loading = new Map();
 function script(src) {
   if (!loading.has(src)) loading.set(src, new Promise((ok, no) => {
@@ -78,8 +78,42 @@ async function gameboy(game, rom, canvas, audio) {
   };
 }
 
-export async function load(game, canvas, audio) {
-  const rom = await games.read(game.id, 'rom');
+// O núcleo escolhe o formato pela extensão; a primeira de cada lista vale quando a do arquivo não serve.
+const EXT = { gba: ['gba'], snes: ['sfc', 'smc', 'swc', 'fig'], md: ['md', 'gen', 'smd', 'bin'], ps1: ['bin', 'img', 'iso', 'pbp'] };
+const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+
+async function isolated(game, rom, box) {
+  const frame = document.createElement('iframe');
+  frame.title = 'Tela do jogo'; frame.allow = 'autoplay'; frame.tabIndex = -1;
+  try {
+    await new Promise((ok, no) => { frame.onload = ok; frame.onerror = no; frame.src = 'emu/run.html'; box.append(frame); });
+    const emu = frame.contentWindow.emu;
+    if (!emu) throw new Error('Não consegui abrir a tela deste console.');
+    let saved = (await games.read(game.id, 'ram')) || null;
+    await emu.start({ system: game.kind, ext: EXT[game.kind].includes(game.ext) ? game.ext : EXT[game.kind][0], rom, sram: saved, bios: game.kind === 'ps1' ? await games.bios() : null });
+    const flush = async () => {
+      const now = emu.sram();
+      if (!now?.length || same(now, saved)) return;
+      const copy = new Uint8Array(now);
+      await games.write(game.id, 'ram', copy); saved = copy;
+    };
+    return {
+      press: (key, on) => emu.press(key, on),
+      pause: (on) => emu.pause(on),
+      sound: (on) => emu.sound(on),
+      frames: () => emu.frames(),
+      state: () => new Uint8Array(emu.state()),
+      restore: (s) => emu.restore(s),
+      flush,
+      stop: async () => { try { await flush(); } finally { frame.remove(); } },
+    };
+  } catch (e) { frame.remove(); throw e; }
+}
+
+export async function load(game, canvas, audio, box) {
+  let rom = await games.read(game.id, 'rom');
   if (!rom) throw new Error('O arquivo deste jogo não está mais no aparelho. Adicione de novo.');
+  if (rom instanceof Blob) rom = new Uint8Array(await rom.arrayBuffer());
+  if (game.kind in games.CORE) return isolated(game, rom, box);
   return game.kind === 'nes' ? nes(game, rom, canvas, audio) : gameboy(game, rom, canvas, audio);
 }

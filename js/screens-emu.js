@@ -1,31 +1,42 @@
 // Tela "Emulador": acervo local e o jogo, com controles de toque, teclado e controle físico.
 import * as games from './games.js';
 import { load } from './emu-core.js';
+import { SYSTEM, BUZZ, padsHtml, touchPads } from './emu-pads.js';
 import { ICONS } from './icons.js';
 import { esc } from './catalog.js';
 
-const LABEL = { nes: 'NES', gb: 'Game Boy', gbc: 'Game Boy Color' };
-const KEYBOARD = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyX: 'a', KeyZ: 'b', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select' };
-const PAD = { 0: 'a', 1: 'b', 2: 'b', 3: 'a', 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
-const key = (id, text, label = text) => `<button type="button" class="k k-${id}" data-key="${id}" aria-label="${label}">${text}</button>`;
+const KEYBOARD = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyX: 'a', KeyZ: 'b', KeyS: 'x', KeyA: 'y', KeyQ: 'l', KeyW: 'r', KeyE: 'l2', KeyR: 'r2', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select' };
+// Controle físico (disposição padrão do navegador): 0 baixo, 1 direita, 2 esquerda, 3 cima, 4-7 ombros.
+const MOVE = { 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+const SIMPLE = { ...MOVE, 0: 'a', 1: 'b', 2: 'b', 3: 'a', 4: 'l', 5: 'r' };
+const DIAMOND = { ...MOVE, 0: 'b', 1: 'a', 2: 'y', 3: 'x', 4: 'l', 5: 'r', 6: 'l2', 7: 'r2' };
+const PAD = { snes: DIAMOND, ps1: DIAMOND, md: { ...MOVE, 0: 'b', 1: 'a', 2: 'y', 3: 'x', 4: 'l', 5: 'r' } };
+const prefs = {
+  get: (k, fallback) => { try { return localStorage.getItem(`azure-den-emu-${k}`) || fallback; } catch { return fallback; } },
+  set: (k, v) => { try { localStorage.setItem(`azure-den-emu-${k}`, v); } catch { /* vale só nesta vez */ } },
+};
+const bytes = (n) => n < 1048576 ? `${Math.ceil(n / 1024)} KB` : `${Math.round(n / 1048576)} MB`;
 
 export const emuScreen = {
   title: 'Emulador', icon: ICONS.jogar, size: [620, 720],
-  html: () => `<div class="emu"><div class="shelf"><p>Seus jogos de NES, Game Boy e Game Boy Color. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto existe só no NES.</p>
-    <div class="row"><label class="btn file">Adicionar jogos<input type="file" accept=".nes,.gb,.gbc" multiple></label></div><ul class="roms"></ul></div>
+  html: () => `<div class="emu"><div class="shelf"><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet.</p>
+    <div class="row"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp" multiple></label></div><ul class="roms"></ul>
+    <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>
-    <div class="pads"><div class="dpad">${key('up', '▲', 'Cima')}${key('left', '◀', 'Esquerda')}${key('right', '▶', 'Direita')}${key('down', '▼', 'Baixo')}</div><div class="ab">${key('b', 'B')}${key('a', 'A')}</div><div class="mid">${key('select', 'Select')}${key('start', 'Start')}</div></div>
-    <div class="row tools2"><button type="button" class="btn small" data-do="full">Tela cheia</button><button type="button" class="btn alt small" data-do="save">Salvar ponto</button><button type="button" class="btn alt small" data-do="load">Voltar ao ponto</button><button type="button" class="btn alt small" data-do="sound" aria-pressed="true">Som ligado</button><button type="button" class="btn alt small" data-do="exit">Sair do jogo</button></div></div>
+    <div class="pads"></div>
+    <div class="row tools2"><button type="button" class="btn small" data-do="full">Tela cheia</button><button type="button" class="btn alt small" data-do="save">Salvar ponto</button><button type="button" class="btn alt small" data-do="load">Voltar ao ponto</button><button type="button" class="btn alt small" data-do="sound" aria-pressed="true">Som ligado</button><button type="button" class="btn alt small" data-do="buzz"></button><button type="button" class="btn alt small" data-do="pads" hidden></button><button type="button" class="btn alt small" data-do="exit">Sair do jogo</button></div></div>
     <p role="status" data-msg></p></div>`,
   wire(el) {
-    const $ = (s) => el.querySelector(s), shelf = $('.shelf'), play = $('.play'), canvas = $('canvas'), msg = $('[data-msg]'), list = $('.roms');
-    let run = null, game = null, audio = null, raf = 0, last = 0, acc = 0, gone = false, starting = false, flushAt = 0, armed = '', muted = false;
+    const $ = (s) => el.querySelector(s), shelf = $('.shelf'), play = $('.play'), canvas = $('canvas'), screen = $('.screen'), pads = $('.pads'), msg = $('[data-msg]'), list = $('.roms');
+    let run = null, game = null, audio = null, raf = 0, last = 0, acc = 0, gone = false, starting = false, session = 0, flushAt = 0, armed = '', muted = false, pad = false, stuck = 0, seen = -1;
+    let buzzLevel = Math.max(0, BUZZ.findIndex((b) => b[0] === prefs.get('buzz', 'low'))), always = prefs.get('pads', 'auto') === 'always';
     const held = new Map(), padDown = new Set();
     const say = (text) => { msg.textContent = text; };
 
     async function paint() {
       const all = await games.list();
-      list.innerHTML = all.length ? all.map((g) => `<li data-id="${esc(g.id)}"><div><b>${esc(g.name)}</b><small>${LABEL[g.kind]}, ${Math.ceil(g.size / 1024)} KB</small></div><button type="button" class="btn" data-do="play">Jogar</button><button type="button" class="btn alt" data-do="remove">${armed === g.id ? 'Confirmar' : 'Remover'}</button></li>`).join('')
+      $('[data-do=nobios]').hidden = !(await games.bios());
+      list.innerHTML = all.length ? all.map((g) => `<li data-id="${esc(g.id)}"><div><b>${esc(g.name)}</b><small>${SYSTEM[g.kind]?.label || g.kind}, ${bytes(g.size)}</small></div><button type="button" class="btn" data-do="play">Jogar</button><button type="button" class="btn alt" data-do="remove">${armed === g.id ? 'Confirmar' : 'Remover'}</button></li>`).join('')
         : '<li class="none">Nenhum jogo ainda. Toque em Adicionar jogos e escolha os arquivos no aparelho.</li>';
     }
     const visible = () => !document.hidden && el.offsetParent !== null;
@@ -34,13 +45,26 @@ export const emuScreen = {
       let set = held.get(name); if (!set) held.set(name, set = new Set());
       const was = set.size > 0; on ? set.add(source) : set.delete(source);
       if (was !== set.size > 0) run.press(name, !was);
-      play.querySelector(`[data-key="${name}"]`)?.classList.toggle('on', set.size > 0);
+      play.querySelector(`[data-key="${name}"], [data-dir="${name}"]`)?.classList.toggle('on', set.size > 0);
     }
-    const releaseAll = () => { for (const [name, set] of held) for (const source of [...set]) press(name, source, false); padDown.clear(); };
+    const releaseAll = () => { touch.release(); for (const [name, set] of held) for (const source of [...set]) press(name, source, false); padDown.clear(); };
+    const buzz = () => { const ms = BUZZ[buzzLevel][2]; if (ms) navigator.vibrate?.(ms); };
+    const touch = touchPads(pads, press, buzz);
+    // Com um controle conectado os botões da tela saem de cena; a pessoa pode pedir para mantê-los.
+    function showPads() {
+      const hide = pad && !always;
+      if (pads.hidden !== hide) { if (hide) releaseAll(); pads.hidden = hide; play.classList.toggle('nopads', hide); }
+      const b = $('[data-do=pads]'); b.hidden = !pad; b.textContent = always ? 'Ocultar botões com controle' : 'Mostrar botões na tela';
+      $('[data-do=buzz]').textContent = BUZZ[buzzLevel][1]; $('[data-do=buzz]').hidden = !navigator.vibrate || hide;
+    }
+    const connected = () => [...(navigator.getGamepads?.() || [])].some((p) => p?.connected);
+    const padChange = () => { const now = connected(); if (now !== pad) { pad = now; if (!now) releaseAll(); showPads(); } };
     function gamepad() {
+      padChange();
       for (const p of navigator.getGamepads?.() || []) {
-        if (!p) continue;
-        const now = new Set(Object.keys(PAD).filter((i) => p.buttons[i]?.pressed).map((i) => PAD[i]));
+        if (!p?.connected) continue;
+        const map = PAD[game?.kind] || SIMPLE;
+        const now = new Set(Object.keys(map).filter((i) => p.buttons[i]?.pressed).map((i) => map[i]));
         if (p.axes[0] < -0.5) now.add('left'); if (p.axes[0] > 0.5) now.add('right'); if (p.axes[1] < -0.5) now.add('up'); if (p.axes[1] > 0.5) now.add('down');
         for (const k of now) if (!padDown.has(k)) { padDown.add(k); press(k, 'pad', true); }
         for (const k of [...padDown]) if (!now.has(k)) { padDown.delete(k); press(k, 'pad', false); }
@@ -51,15 +75,20 @@ export const emuScreen = {
     function loop(t) {
       if (!run) return;
       raf = requestAnimationFrame(loop);
-      if (!visible()) { last = 0; releaseAll(); if (audio?.state === 'running') audio.suspend(); return; }
-      if (audio?.state === 'suspended' && !muted) audio.resume();
-      acc += last ? Math.min(t - last, 100) : run.step; last = t;
+      if (!visible()) { last = 0; releaseAll(); if (run.pause) run.pause(true); else if (audio?.state === 'running') audio.suspend(); return; }
+      if (run.pause) run.pause(false); else if (audio?.state === 'suspended' && !muted) audio.resume();
       gamepad();
-      try { while (acc >= run.step) { run.frame(); acc -= run.step; } } catch { say('O jogo travou. Este arquivo pode não ser compatível.'); quit(); return; }
+      if (run.frame) {
+        acc += last ? Math.min(t - last, 100) : run.step; last = t;
+        try { while (acc >= run.step) { run.frame(); acc -= run.step; } } catch { say('O jogo travou. Este arquivo pode não ser compatível.'); quit(); return; }
+      } else if (t > stuck) {
+        // O núcleo isolado anda sozinho: se não avançar nenhum quadro em 8 segundos, avisa.
+        const n = run.frames(); if (n === seen) say('O jogo parou de responder. Este arquivo pode não ser compatível.'); seen = n; stuck = t + 8000;
+      }
       if (t > flushAt) { flushAt = t + 2000; run.flush().catch(() => say('Sem espaço para gravar o progresso.')); }
     }
     async function quit() {
-      cancelAnimationFrame(raf); releaseAll();
+      session++; cancelAnimationFrame(raf); releaseAll();
       if (document.fullscreenElement === play) document.exitFullscreen().catch(() => {});
       const r = run; run = null; game = null; play.hidden = true; shelf.hidden = false;
       try { await r?.stop(); } catch { say('O progresso do jogo não foi gravado.'); }
@@ -70,18 +99,35 @@ export const emuScreen = {
       try {
         game = (await games.list()).find((g) => g.id === id);
         const AC = window.AudioContext || window.webkitAudioContext;
-        audio ||= AC ? new AC() : null; if (!muted) audio?.resume();
-        const r = await load(game, canvas, audio);
-        if (gone) { await r.stop(); return; }
+        const own = !(game.kind in games.CORE);
+        if (own) { audio ||= AC ? new AC() : null; if (!muted) audio?.resume(); }
+        pads.innerHTML = padsHtml(game.kind); play.dataset.system = game.kind;
+        screen.style.setProperty('--ratio', SYSTEM[game.kind].ratio);
+        canvas.hidden = !own;
+        // O quadro do núcleo precisa estar visível para medir a tela ao abrir.
+        if (!own) { say('Carregando o console…'); shelf.hidden = true; play.hidden = false; }
+        const mine = session, r = await load(game, canvas, audio, screen);
+        // A pessoa saiu enquanto o console ainda carregava.
+        if (gone || mine !== session) { await r.stop(); return; }
         run = r; for (const b of el.querySelectorAll('[data-do=save], [data-do=load]')) b.hidden = !r.state; shelf.hidden = true; play.hidden = false; say(''); last = acc = 0;
+        if (muted) r.sound?.(false);
+        pad = connected(); showPads(); seen = -1; stuck = performance.now() + 8000;
         games.played(id); raf = requestAnimationFrame(loop);
-      } catch (e) { say(e.message || 'Não consegui abrir este jogo.'); }
+      } catch (e) { play.hidden = true; shelf.hidden = false; say(e.message || 'Não consegui abrir este jogo.'); }
       finally { starting = false; }
     }
 
-    $('input[type=file]').addEventListener('change', async (e) => {
+    // Baixa já o núcleo do console recém-adicionado, para o jogo abrir depois sem internet.
+    const warm = (kind) => { const core = games.CORE[kind]; if (core) for (const e of ['js', 'wasm']) fetch(`emu/cores/${core}.${e}`).then((r) => r.arrayBuffer()).catch(() => {}); };
+    $('[data-bios]').addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { await games.addBios(f); say('BIOS guardada neste aparelho.'); } catch (x) { say(x.message); }
+      paint();
+    });
+    $('[data-roms]').addEventListener('change', async (e) => {
       const files = [...e.target.files]; e.target.value = ''; const bad = []; let ok = 0;
-      for (const f of files) try { await games.add(f); ok++; } catch (x) { bad.push(x.message); }
+      if (files.length) say('Guardando no aparelho…');
+      for (const f of files) try { warm((await games.add(f)).kind); ok++; } catch (x) { bad.push(x.message); }
       say([ok ? `${ok} ${ok === 1 ? 'jogo adicionado' : 'jogos adicionados'}.` : '', ...bad].filter(Boolean).join(' '));
       paint();
     });
@@ -98,34 +144,29 @@ export const emuScreen = {
         try { await (document.fullscreenElement ? document.exitFullscreen() : play.requestFullscreen()); } catch { say('Este navegador não permitiu a tela cheia.'); }
         return;
       }
-      if (what === 'sound') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Som ligado' : 'Som desligado'; muted = !on; if (audio) on ? audio.resume() : audio.suspend(); return; }
+      if (what === 'nobios') { await games.removeBios(); say('BIOS removida.'); return paint(); }
+      if (what === 'sound') { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Som ligado' : 'Som desligado'; muted = !on; if (run?.sound) run.sound(on); else if (audio) on ? audio.resume() : audio.suspend(); return; }
+      if (what === 'buzz') { buzzLevel = (buzzLevel + 1) % BUZZ.length; prefs.set('buzz', BUZZ[buzzLevel][0]); showPads(); buzz(); return; }
+      if (what === 'pads') { always = !always; prefs.set('pads', always ? 'always' : 'auto'); showPads(); return; }
       if (!run) return;
       try {
         if (what === 'save') { await games.write(game.id, 'state', run.state()); say('Ponto salvo.'); }
         if (what === 'load') { const s = await games.read(game.id, 'state'); if (!s) return say('Ainda não há ponto salvo neste jogo.'); releaseAll(); run.restore(s); say('Voltou ao ponto salvo.'); }
       } catch { say(what === 'save' ? 'Não consegui salvar o ponto.' : 'O ponto salvo não pôde ser carregado.'); }
     });
-    // Toques: cada dedo vale para a tecla que está embaixo dele, então dá para deslizar no direcional.
-    const pads = $('.pads'), fingers = new Map();
-    const under = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key]')?.dataset.key || null;
-    const move = (e, k) => { const old = fingers.get(e.pointerId); if (old === k) return; if (old) press(old, e.pointerId, false); if (k) press(k, e.pointerId, true); fingers.set(e.pointerId, k); };
-    const lift = (e) => { if (!fingers.has(e.pointerId)) return; move(e, null); fingers.delete(e.pointerId); };
-    pads.addEventListener('pointerdown', (e) => { e.preventDefault(); if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId); fingers.set(e.pointerId, null); move(e, under(e)); });
-    pads.addEventListener('contextmenu', (e) => e.preventDefault());
-    const slide = (e) => { if (fingers.has(e.pointerId)) move(e, under(e)); };
     const keys = (e) => {
       const k = KEYBOARD[e.code]; if (!k || !run || !visible() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       e.preventDefault(); if (!e.repeat) press(k, e.code, e.type === 'keydown');
     };
-    const hidden = () => { if (document.hidden && run) { releaseAll(); audio?.suspend(); run.flush().catch(() => {}); last = 0; } };
-    addEventListener('pointermove', slide); addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+    const hidden = () => { if (document.hidden && run) { releaseAll(); run.pause?.(true); audio?.suspend(); run.flush().catch(() => {}); last = 0; } };
+    addEventListener('gamepadconnected', padChange); addEventListener('gamepaddisconnected', padChange);
     addEventListener('keydown', keys); addEventListener('keyup', keys); document.addEventListener('visibilitychange', hidden);
     const full = $('[data-do=full]'); full.hidden = !document.fullscreenEnabled;
     play.addEventListener('fullscreenchange', () => { full.textContent = document.fullscreenElement === play ? 'Sair da tela cheia' : 'Tela cheia'; });
     paint().catch((e) => say(e.message));
     return () => {
       gone = true;
-      removeEventListener('pointermove', slide); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift);
+      touch.off(); removeEventListener('gamepadconnected', padChange); removeEventListener('gamepaddisconnected', padChange);
       removeEventListener('keydown', keys); removeEventListener('keyup', keys); document.removeEventListener('visibilitychange', hidden);
       quit().finally(() => audio?.close().catch(() => {}));
     };

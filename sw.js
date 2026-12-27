@@ -1,9 +1,11 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.22.1`;
+const CACHE = `${PREFIX}1.23.0`;
+// Núcleos dos consoles são grandes: entram no primeiro uso e sobrevivem às atualizações do Den.
+const CORES = `${PREFIX}nucleos-1`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
-const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2',
-  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'screens-emu', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
+const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2', './emu/run.html', './emu/run.js', './emu/run.css',
+  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'emu-pads', 'screens-emu', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
   ...['icon-180', 'icon-192', 'icon-512', 'icon-maskable-512'].map((n) => `./icons/${n}.png`),
   ...['ponto', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'racing', 'warrior'].flatMap((n) => [`./icons/apps/${n}.webp`, `./shots/${n}.webp`]), './shots/gestacao.webp', './icons/apps/salao.webp'];
 
@@ -14,7 +16,7 @@ self.addEventListener('install', (e) => e.waitUntil((async () => {
   if ((await caches.keys()).some((k) => OLD_HUB.test(k))) await self.skipWaiting();
 })()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if ((k.startsWith(PREFIX) && k !== CACHE) || OLD_HUB.test(k)) await caches.delete(k);
+  for (const k of await caches.keys()) if ((k.startsWith(PREFIX) && k !== CACHE && k !== CORES) || OLD_HUB.test(k)) await caches.delete(k);
   await self.clients.claim();
 })()));
 self.addEventListener('notificationclick', (e) => {
@@ -42,6 +44,16 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url), scope = new URL(self.registration.scope);
   if (e.request.method === 'POST' && url.pathname === `${scope.pathname}compartilhar`) { e.respondWith(receiveShare(e.request)); return; }
   if (e.request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
+  if (url.pathname.startsWith(`${scope.pathname}emu/cores/`)) {
+    e.respondWith((async () => {
+      const box = await caches.open(CORES), hit = await box.match(e.request);
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.ok) await box.put(e.request, res.clone()).catch(() => {});
+      return res;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(e.request.mode === 'navigate' && [scope.pathname, `${scope.pathname}index.html`].includes(url.pathname) ? './index.html' : e.request, { ignoreSearch: true });
