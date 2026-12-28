@@ -6,6 +6,8 @@ import * as alerts from './alerts.js';
 import { esc } from './catalog.js';
 import * as files from './files.js';
 import { mine, pending } from './screens-mine.js';
+import { oneDrive } from './screens-onedrive.js';
+import { takeReturn } from './onedrive.js';
 
 const BOX = 'den-compartilhado';
 const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -193,13 +195,14 @@ const transfers = {
   },
 };
 
-// Duas abas na mesma tela. Os envios continuam ativos mesmo com a outra aba à vista.
+// Três abas na mesma tela. Os envios continuam ativos mesmo com a outra aba à vista.
 export const filesScreen = {
-  html: () => `<div class="seg tabs" role="group" aria-label="Arquivos"><button type="button" class="btn small" data-tab="envios" aria-pressed="true">Envios</button><button type="button" class="btn small alt" data-tab="meus" aria-pressed="false">Meus arquivos</button></div><div data-files></div><div data-mine class="mine" hidden></div>`,
+  html: () => `<div class="seg tabs" role="group" aria-label="Arquivos"><button type="button" class="btn small" data-tab="envios" aria-pressed="true">Envios</button><button type="button" class="btn small alt" data-tab="meus" aria-pressed="false">Meus arquivos</button><button type="button" class="btn small alt" data-tab="nuvem" aria-pressed="false">OneDrive</button></div><div data-files></div><div data-mine class="mine" hidden></div><div data-cloud hidden></div>`,
   wire(el, ctx) {
-    const offSend = transfers.wire(el, ctx), offMine = mine(el.querySelector('[data-mine]'), ctx);
+    const offSend = transfers.wire(el, ctx), offMine = mine(el.querySelector('[data-mine]'), ctx), cloud = oneDrive(el.querySelector('[data-cloud]'), ctx);
     const show = (tab) => {
       el.querySelector('[data-files]').hidden = tab !== 'envios'; el.querySelector('[data-mine]').hidden = tab !== 'meus';
+      el.querySelector('[data-cloud]').hidden = tab !== 'nuvem'; if (tab === 'nuvem') cloud.open();
       for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('alt', !on); }
     };
     const reveal = () => show('meus');
@@ -207,6 +210,7 @@ export const filesScreen = {
     el.querySelector('.tabs').addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]')?.dataset.tab; if (tab) show(tab); });
     // Sem conta de dono não há envio: abre direto nos arquivos do aparelho.
     if (acc.info()?.role !== 'dono' && !location.search.includes('compartilhado') || pending()) show('meus');
-    return () => { removeEventListener('den-reveal', reveal); offSend?.(); offMine(); };
+    if (takeReturn()) show('nuvem');
+    return () => { removeEventListener('den-reveal', reveal); offSend?.(); offMine(); cloud.off(); };
   },
 };

@@ -1,4 +1,5 @@
 import * as browser from './browser.js';
+import { completeLogin } from './onedrive.js';
 import * as alerts from './alerts.js';
 import { drawScene } from './scene.js';
 import { wolfSvg } from './wolves.js';
@@ -226,7 +227,8 @@ shell.init(context);
 initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir meus pastas lixeira', sistema: 'armazenamento espaco atualizar versao diagnostico recuperacao', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc gba advance snes super mega drive sega playstation ps1 rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
 $('actions').innerHTML = homeActions();
 $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEventListener('click', openPalette);
-if (wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
+// Na volta do login da Microsoft não repete a abertura.
+if (!/[#&]state=/.test(location.hash) && wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
 set('introDay', today());
 // A tela já está montada: o vigia não precisa oferecer a recuperação.
 document.documentElement.dataset.ready = '1';
@@ -239,6 +241,9 @@ await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de 
   toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'), 'aparelhos');
 });
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) openScreen(e.data.open); });
+// Voltou do login da Microsoft.
+const cloud = await completeLogin();
+if (cloud) { openScreen('arquivos'); if (cloud.error) toast(cloud.error); }
 // Veio do menu Compartilhar do Android.
 if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());
