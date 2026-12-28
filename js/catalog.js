@@ -48,8 +48,14 @@ export const cached = (id) => cache.get(id);
 // Une catálogo de partida, repositórios detectados e o que é seu. O que você editou sempre vence.
 export function merge(base, detected, mine, live, priv = []) {
   const out = [], used = new Set();
+  const place = (u) => { try { const x = new URL(u); return (x.origin + x.pathname).replace(/\/+$/, ''); } catch { return ''; } };
+  // Quem já tinha importado um app que agora vem incluso não o vê duas vezes: o que ajustou passa para o incluso.
+  const home = new Map(base.filter((b) => !b.repo && b.url).map((b) => [place(b.url), b.id])), twin = new Map();
+  for (const [id, o] of mine) if (id.startsWith('meu:') && home.has(place(o.url))) twin.set(home.get(place(o.url)), o);
+  const merged = new Set([...twin.values()].map((o) => o.id));
   const add = (b) => {
-    const o = mine.get(b.id) || {}, l = live.get(`live:${b.id}`) || {}, it = { pending: [], use: [], history: [], ...b };
+    const { id: _, ...kept } = twin.get(b.id) || {};
+    const o = { ...kept, ...(mine.get(b.id) || {}) }, l = live.get(`live:${b.id}`) || {}, it = { pending: [], use: [], history: [], ...b };
     for (const k of ['version', 'updated', 'history']) if (l[k] && l[k].length) it[k] = l[k];
     Object.assign(it, o);
     let s = it.slug || slugify(it.name), n = 2; const root = s;
@@ -64,10 +70,9 @@ export function merge(base, detected, mine, live, priv = []) {
   base.forEach(add);
   detected.filter((d) => !known.has(d.id)).forEach((d) => add({ ...d, detected: true }));
   // Privados detectados: o que já foi cadastrado à mão com o mesmo endereço não repete.
-  const place = (u) => { try { const x = new URL(u); return (x.origin + x.pathname).replace(/\/+$/, ''); } catch { return ''; } };
   const taken = new Set([...base, ...mine.values()].map((i) => place(i.url)).filter(Boolean));
   priv.filter((d) => !known.has(d.id) && !detected.some((x) => x.id === d.id) && (mine.has(d.id) || !taken.has(place(d.url)))).forEach((d) => add({ ...d, detected: true }));
-  for (const [id, o] of mine) if (id.startsWith('meu:')) add(o);
+  for (const [id, o] of mine) if (id.startsWith('meu:') && !merged.has(id)) add(o);
   return out;
 }
 function rebuild() {

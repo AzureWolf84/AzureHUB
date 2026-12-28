@@ -1,4 +1,4 @@
-// Catálogo de partida, só com projetos públicos. O repositório é aberto: nada privado entra aqui.
+// Catálogo de partida. O repositório é aberto: só entra o que o dono aceitou tornar público (nome e endereço).
 export const OWNER = 'AzureWolf84';
 export const SNAPSHOT = '2026-12-26T15:15:00Z';
 export const BASE = [
@@ -509,5 +509,55 @@ export const BASE = [
    "url": "https://antelmojogosfechados.lovable.app/disponiveis?modo=jogar",
    "icon": "icons/apps/salao.webp",
    "source": "Lovable"
- }
+ },
+{
+ "id": "gh:lovable-jogos-fechados",
+ "slug": "jogos-fechados",
+ "name": "Jogos Fechados",
+ "short": "Jogos Fechados",
+ "category": "Jogos",
+ "about": "Diário de jogos concluídos e salão para jogar",
+ "url": "https://antelmojogosfechados.lovable.app/",
+ "source": "Lovable"
+},
+{
+ "id": "gh:lovable-comprinhas-mims",
+ "slug": "comprinhas-mims",
+ "name": "Comprinhas Mims",
+ "short": "Comprinhas",
+ "category": "Família",
+ "about": "Lista de mercado e farmácia",
+ "url": "https://comprinhas-mims.lovable.app/",
+ "source": "Lovable"
+},
+{
+ "id": "gh:lovable-financas-delgado-rocha",
+ "slug": "financas-delgado-rocha",
+ "name": "Finanças Delgado Rocha",
+ "short": "Finanças",
+ "category": "Família",
+ "about": "Contas, cartões e dívidas da casa",
+ "url": "https://financas-delgado-rocha.lovable.app/",
+ "source": "Lovable"
+},
+{
+ "id": "gh:lovable-mercado-milhinhos",
+ "slug": "mercado-milhinhos",
+ "name": "Mercado Milhinhos",
+ "short": "Milhinhos",
+ "category": "Família",
+ "about": "Planejamento de compras com comparação de lojas",
+ "url": "https://mercado-milhinhos.lovable.app/",
+ "source": "Lovable"
+},
+{
+ "id": "gh:lovable-gestao-bbzis",
+ "slug": "gestao-bbzis",
+ "name": "Gestão BBzis",
+ "short": "BBzis",
+ "category": "Família",
+ "about": "Gestação e cuidados do bebê",
+ "url": "https://gestao-mae-bebe.lovable.app/",
+ "source": "Lovable"
+}
 ];
