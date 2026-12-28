@@ -401,6 +401,7 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .emu .roms{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:18px 12px}
 .emu .roms li{--tone:#5b6b8c;min-width:0}
 .emu .roms li[data-system=ps1]{--tone:#3d5fd0}.emu .roms li[data-system=snes]{--tone:#7a55c7}.emu .roms li[data-system=md]{--tone:#c23b4e}
+.emu .roms li[data-system=n64]{--tone:#b07a1e}
 .emu .roms li[data-system=nes]{--tone:#b5453a}.emu .roms li[data-system=gba]{--tone:#5846b8}.emu .roms li[data-system=gb]{--tone:#4c7a43}.emu .roms li[data-system=gbc]{--tone:#0f8a86}
 .emu .cover{container-type:inline-size;position:relative;display:block;width:100%;aspect-ratio:4/3;padding:0;overflow:hidden;border:0;border-radius:14px;background:linear-gradient(150deg,var(--tone),#071026 85%);box-shadow:0 10px 22px -12px var(--tone),inset 0 0 0 1px #ffffff2e;color:#fff;cursor:pointer}
 .emu .cover img{display:block;width:100%;height:100%;object-fit:cover}
@@ -440,6 +441,14 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .emu .ab.diamond{display:grid;grid-template:". x ." 52px "y . a" 52px ". b ." 52px/52px 52px 52px;gap:0}
 .emu .ab.diamond .k{width:52px;height:52px}
 .emu .ab.diamond .k-x{grid-area:x}.emu .ab.diamond .k-y{grid-area:y}.emu .ab.diamond .k-a{grid-area:a}.emu .ab.diamond .k-b{grid-area:b}
+.emu .move{grid-area:dpad;display:flex;flex-direction:column;align-items:center;gap:10px}
+.emu .move .dpad{width:min(112px,30vw)}
+.emu .stick{display:grid;place-items:center;width:min(156px,40vw);aspect-ratio:1;border-radius:50%;background:var(--panel-2);border:2px solid var(--line);touch-action:none;cursor:pointer}
+.emu .stick b{width:45%;aspect-ratio:1;border-radius:50%;background:var(--accent);pointer-events:none}
+.emu .ab.n64{display:grid;grid-template:". u ." 46px "l . r" 46px ". d ." 46px "b . a" 62px/52px 52px 52px;gap:2px}
+.emu .ab.n64 .k{width:46px;height:46px;min-width:0;min-height:0;justify-self:center;font-size:13px}
+.emu .ab.n64 .k-cu{grid-area:u}.emu .ab.n64 .k-cl{grid-area:l}.emu .ab.n64 .k-cr{grid-area:r}.emu .ab.n64 .k-cd{grid-area:d}
+.emu .ab.n64 .k-a,.emu .ab.n64 .k-b{width:58px;height:58px;font-size:18px;align-self:end}.emu .ab.n64 .k-a{grid-area:a}.emu .ab.n64 .k-b{grid-area:b}
 .emu .ab.six{display:grid;grid-template-columns:repeat(3,52px);gap:10px 6px}
 .emu .ab.six .k{width:52px;height:52px}
 .emu .sh{grid-area:sh;display:flex;justify-content:space-between;gap:10px}
@@ -584,12 +593,15 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
 .emu .play:fullscreen .screen{position:absolute;inset:0;align-items:center;border-radius:0}
 .emu .play:fullscreen .screen iframe,.emu .play:fullscreen .screen canvas:not([hidden]){width:min(100vw,calc(100dvh * var(--ratio,4/3)));height:min(100dvh,calc(100vw / (var(--ratio,4/3))));max-width:none;max-height:none;aspect-ratio:auto;object-fit:contain}
 .emu .play:fullscreen .pads:not([hidden]){display:block;position:absolute;inset:0;margin:0;pointer-events:none}
-.emu .play:fullscreen .pads :is(.k,.dpad){pointer-events:auto;background:#0f224fb3;border-color:#7fb4ff66;color:#eaf4ff}
+.emu .play:fullscreen .pads :is(.k,.dpad,.stick){pointer-events:auto;background:#0f224fb3;border-color:#7fb4ff66;color:#eaf4ff}
 .emu .play:fullscreen .pads .k.on,.emu .play:fullscreen .pads .dpad i.on{background:var(--accent);color:var(--on-accent)}
 .emu .play:fullscreen .sh{position:absolute;top:8px;left:10px;right:10px}
 .emu .play:fullscreen .sh div{pointer-events:none}.emu .play:fullscreen .sh .k{min-width:62px}
 .emu .play:fullscreen .dpad{position:absolute;left:14px;bottom:62px;width:min(160px,40vw,44dvh)}
 .emu .play:fullscreen .ab{position:absolute;right:14px;bottom:62px}
+.emu .play:fullscreen .move{display:contents}
+.emu .play:fullscreen .stick{position:absolute;left:14px;bottom:62px;width:min(160px,40vw,42dvh)}
+.emu .play:fullscreen .move .dpad{left:34px;bottom:calc(72px + min(160px,40vw,42dvh));width:min(112px,30vw,27dvh)}
 .emu .play:fullscreen .mid{display:contents}
 .emu .play:fullscreen .mid .k{position:absolute;bottom:10px;min-height:40px}
 .emu .play:fullscreen .mid .k-select{left:18px}.emu .play:fullscreen .mid .k-start{right:18px}
@@ -604,7 +616,8 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
   .emu .play:fullscreen .screen{bottom:auto;top:52px}
   .emu .play:fullscreen .screen iframe,.emu .play:fullscreen .screen canvas:not([hidden]){height:min(48dvh,calc(100vw / (var(--ratio,4/3))))}
   .emu .play:fullscreen .sh{top:auto;bottom:250px}
-  .emu .play:fullscreen .dpad,.emu .play:fullscreen .ab{bottom:74px}
+  .emu .play:fullscreen .dpad,.emu .play:fullscreen .stick,.emu .play:fullscreen .ab{bottom:74px}
+  .emu .play:fullscreen .move .dpad{left:26px;bottom:300px}
 }
 @media(orientation:landscape) and (max-height:560px){
   .emu .roms{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}

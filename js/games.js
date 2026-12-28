@@ -17,15 +17,17 @@ async function run(stores, mode, fn) {
   });
 }
 // Consoles que rodam nos núcleos em WebAssembly, na página isolada emu/run.html.
-export const CORE = { gba: 'mgba', snes: 'snes9x', md: 'genesis_plus_gx', ps1: 'pcsx_rearmed' };
+export const CORE = { gba: 'mgba', snes: 'snes9x', md: 'genesis_plus_gx', ps1: 'pcsx_rearmed', n64: 'mupen64plus_next' };
 const MB = 1024 * 1024;
-const LIMIT = { nes: 8 * MB, gb: 8 * MB, gbc: 8 * MB, gba: 32 * MB, snes: 8 * MB, md: 8 * MB, ps1: 750 * MB };
+const LIMIT = { nes: 8 * MB, gb: 8 * MB, gbc: 8 * MB, gba: 32 * MB, snes: 8 * MB, md: 8 * MB, ps1: 750 * MB, n64: 64 * MB };
 const TEXT = (bytes, at, size) => String.fromCharCode(...bytes.subarray(at, at + size));
 // O tipo é conferido pelo conteúdo. SNES e Mega Drive têm arquivos legítimos sem assinatura fixa; neles a extensão completa a conferência.
 export function kindOf(bytes, ext = '', size = bytes.length) {
   if (size > 16 && TEXT(bytes, 0, 4) === 'NES\x1a') return 'nes';
   if (size >= 0x8000 && bytes[0x104] === 0xce && bytes[0x105] === 0xed && bytes[0x106] === 0x66) return (bytes[0x143] & 0x80) ? 'gbc' : 'gb';
   if (size > 0xc0 && bytes[0xb2] === 0x96 && bytes[4] === 0x24 && bytes[5] === 0xff && bytes[6] === 0xae) return 'gba';
+  // Nintendo 64: as três ordens de bytes em que o cartucho costuma ser copiado (z64, v64 e n64).
+  if (size > 0x1000 && ['80371240', '37804012', '40123780'].includes([...bytes.subarray(0, 4)].map((b) => b.toString(16).padStart(2, '0')).join(''))) return 'n64';
   if (TEXT(bytes, 0, 4) === '\0PBP') return 'ps1';
   // Disco compactado (CHD). O Den só roda CD compactado no PlayStation.
   if (TEXT(bytes, 0, 8) === 'MComprHD') return 'ps1';

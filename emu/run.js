@@ -2,9 +2,14 @@
 // Fica fora do documento do Den para que só aqui a política de segurança permita WebAssembly.
 // Fechar o jogo é remover este quadro: memória, vídeo e som vão embora junto.
 'use strict';
-const SYSTEMS = { gba: 'mgba', snes: 'snes9x', md: 'genesis_plus_gx', ps1: 'pcsx_rearmed' };
+const SYSTEMS = { gba: 'mgba', snes: 'snes9x', md: 'genesis_plus_gx', ps1: 'pcsx_rearmed', n64: 'mupen64plus_next' };
 // Ordem dos botões no controle virtual do libretro.
 const BUTTON = { b: 0, y: 1, select: 2, start: 3, up: 4, down: 5, left: 6, right: 7, a: 8, x: 9, l: 10, r: 11, l2: 12, r2: 13 };
+
+// No Nintendo 64: A e B ficam nos botões B e Y do controle virtual, Z em L2, os botões C no analógico
+// direito e o manche no analógico esquerdo (índices 16 a 23, com valor de 0 a 32767).
+const N64 = { a: 0, b: 1, start: 3, up: 4, down: 5, left: 6, right: 7, l: 10, r: 11, z: 12, sr: 16, sl: 17, sd: 18, su: 19, cr: 20, cl: 21, cd: 22, cu: 23 };
+const FULL = 0x7fff;
 
 const load = (src) => new Promise((ok, no) => {
   const s = document.createElement('script'); s.src = src; s.onload = ok;
@@ -40,7 +45,15 @@ window.emu = {
     const audio = () => M.AL?.currentCtx?.audioCtx;
     let paused = false;
     Object.assign(this, {
-      press: (key, on) => input(0, BUTTON[key], on ? 1 : 0),
+      press(key, on) {
+        const at = (system === 'n64' ? N64 : BUTTON)[key];
+        if (at !== undefined) input(0, at, on ? (at >= 16 ? FULL : 1) : 0);
+      },
+      // Manche proporcional: x e y de -1 a 1 (y positivo para baixo).
+      stick(x, y) {
+        const level = (v) => Math.round(Math.min(Math.max(v, 0), 1) * FULL);
+        input(0, 16, level(x)); input(0, 17, level(-x)); input(0, 18, level(y)); input(0, 19, level(-y));
+      },
       frames: () => M._get_current_frame_count(),
       // Foto da tela para a capa: copiada logo depois do desenho do núcleo, no mesmo quadro.
       shot: () => new Promise((ok) => setTimeout(() => requestAnimationFrame(() => {

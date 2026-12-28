@@ -6,11 +6,15 @@ import { ICONS } from './icons.js';
 import { paintShelf, options, saveCover } from './emu-shelf.js';
 
 const KEYBOARD = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyX: 'a', KeyZ: 'b', KeyS: 'x', KeyA: 'y', KeyQ: 'l', KeyW: 'r', KeyE: 'l2', KeyR: 'r2', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select' };
+// Nintendo 64 no teclado: E é o Z e I, J, K, L são os quatro botões C.
+const N64KEYS = { ...KEYBOARD, KeyE: 'z', KeyI: 'cu', KeyK: 'cd', KeyJ: 'cl', KeyL: 'cr' };
 // Controle físico (disposição padrão do navegador): 0 baixo, 1 direita, 2 esquerda, 3 cima, 4-7 ombros.
 const MOVE = { 8: 'select', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
 const SIMPLE = { ...MOVE, 0: 'a', 1: 'b', 2: 'b', 3: 'a', 4: 'l', 5: 'r' };
 const DIAMOND = { ...MOVE, 0: 'b', 1: 'a', 2: 'y', 3: 'x', 4: 'l', 5: 'r', 6: 'l2', 7: 'r2' };
-const PAD = { snes: DIAMOND, ps1: DIAMOND, md: { ...MOVE, 0: 'b', 1: 'a', 2: 'y', 3: 'x', 4: 'l', 5: 'r' } };
+// No N64 o controle físico: A e B embaixo e à esquerda, Z nos gatilhos, analógico direito nos botões C.
+const N64PAD = { ...MOVE, 0: 'a', 2: 'b', 4: 'l', 5: 'r', 6: 'z', 7: 'z' };
+const PAD = { n64: N64PAD, snes: DIAMOND, ps1: DIAMOND, md: { ...MOVE, 0: 'b', 1: 'a', 2: 'y', 3: 'x', 4: 'l', 5: 'r' } };
 const prefs = {
   get: (k, fallback) => { try { return localStorage.getItem(`azure-den-emu-${k}`) || fallback; } catch { return fallback; } },
   set: (k, v) => { try { localStorage.setItem(`azure-den-emu-${k}`, v); } catch { /* vale só nesta vez */ } },
@@ -19,8 +23,8 @@ const prefs = {
 export const emuScreen = {
   title: 'Emulador', icon: ICONS.jogar, size: [620, 720],
   html: () => `<div class="emu"><div class="shelf">
-    <div class="row top"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp,.chd" multiple></label></div><ul class="roms"></ul>
-    <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida.</p></details>
+    <div class="row top"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp,.chd,.z64,.n64,.v64" multiple></label></div><ul class="roms"></ul>
+    <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive, PlayStation e Nintendo 64 (experimental: parte dos jogos fica lenta, com falhas de imagem ou não abre; ROMs .z64, .n64 ou .v64 de até 64 MB). Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida.</p></details>
     <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>
     <div class="pads"></div><p class="flash" aria-hidden="true"></p><button type="button" class="menubtn" data-do="menu" aria-expanded="false">Menu</button>
@@ -56,7 +60,8 @@ export const emuScreen = {
     }
     const releaseAll = () => { touch.release(); for (const [name, set] of held) for (const source of [...set]) press(name, source, false); padDown.clear(); };
     const buzz = () => { const ms = BUZZ[buzzLevel][2]; if (ms) navigator.vibrate?.(ms); };
-    const touch = touchPads(pads, press, buzz);
+    const touch = touchPads(pads, press, buzz, (x, y) => run?.stick?.(x, y));
+    let tilted = '';
     // Com um controle conectado os botões da tela saem de cena; a pessoa pode pedir para mantê-los.
     function showPads() {
       const hide = pad && !always;
@@ -72,7 +77,14 @@ export const emuScreen = {
         if (!p?.connected) continue;
         const map = PAD[game?.kind] || SIMPLE;
         const now = new Set(Object.keys(map).filter((i) => p.buttons[i]?.pressed).map((i) => map[i]));
-        if (p.axes[0] < -0.5) now.add('left'); if (p.axes[0] > 0.5) now.add('right'); if (p.axes[1] < -0.5) now.add('up'); if (p.axes[1] > 0.5) now.add('down');
+        if (game?.kind === 'n64') {
+          // Analógico esquerdo proporcional (só quando muda, para não apagar o manche da tela).
+          const [x, y] = [p.axes[0], p.axes[1]].map((v) => (Math.abs(v) < 0.12 ? 0 : Math.round(v * 50) / 50));
+          if (`${x} ${y}` !== tilted) { tilted = `${x} ${y}`; run.stick(x, y); }
+          if (p.axes[2] < -0.5) now.add('cl'); if (p.axes[2] > 0.5) now.add('cr'); if (p.axes[3] < -0.5) now.add('cu'); if (p.axes[3] > 0.5) now.add('cd');
+        } else {
+          if (p.axes[0] < -0.5) now.add('left'); if (p.axes[0] > 0.5) now.add('right'); if (p.axes[1] < -0.5) now.add('up'); if (p.axes[1] > 0.5) now.add('down');
+        }
         for (const k of now) if (!padDown.has(k)) { padDown.add(k); press(k, 'pad', true); }
         for (const k of [...padDown]) if (!now.has(k)) { padDown.delete(k); press(k, 'pad', false); }
         break;
@@ -168,7 +180,7 @@ export const emuScreen = {
       } catch { say(what === 'save' ? 'Não consegui salvar o ponto.' : 'O ponto salvo não pôde ser carregado.'); }
     });
     const keys = (e) => {
-      const k = KEYBOARD[e.code]; if (!k || !run || !visible() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      const k = (game?.kind === 'n64' ? N64KEYS : KEYBOARD)[e.code]; if (!k || !run || !visible() || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       e.preventDefault(); if (!e.repeat) press(k, e.code, e.type === 'keydown');
     };
     const hidden = () => { if (document.hidden && run) { releaseAll(); run.pause?.(true); audio?.suspend(); run.flush().catch(() => {}); last = 0; } };
