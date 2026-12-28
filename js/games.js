@@ -1,3 +1,4 @@
+import { unzip } from './zip.js';
 // Jogos do emulador: banco próprio, fora do backup e da sincronização. Os arquivos nunca saem deste aparelho.
 const NAME = 'azure-den-jogos';
 let ready = null;
@@ -44,12 +45,30 @@ export function kindOf(bytes, ext = '', size = bytes.length) {
 }
 export const list = async () => (await run('games', 'readonly', (t) => t.objectStore('games').getAll())).sort((a, b) => (b.played || b.added) - (a.played || a.added));
 const hex = async (data) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].slice(0, 16).map((b) => b.toString(16).padStart(2, '0')).join('');
+// Devolve a lista do que entrou: um ZIP pode trazer mais de um jogo.
 export async function add(file) {
+  const sign = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (!(sign[0] === 0x50 && sign[1] === 0x4b && sign[2] === 3 && sign[3] === 4)) return [await addOne(file)];
+  if (file.size > LIMIT.ps1) throw new Error(`${file.name}: maior que 750 MB.`);
+  let entries;
+  try { entries = (await unzip(file)).filter((e) => !e.dir); } catch (x) { throw new Error(`${file.name}: ${x.message}`); }
+  // Só o que é jogo entra; leia-me, capas e .cue ficam de fora. Faixas de áudio de CD (.bin sem assinatura) também.
+  const found = [];
+  for (const e of entries) {
+    const name = e.path.at(-1), ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+    if (ext !== 'cue' && kindOf(new Uint8Array(await e.blob.slice(0, 0x10200).arrayBuffer()), ext, e.blob.size)) found.push(new File([e.blob], name));
+  }
+  if (!found.length) throw new Error(`${file.name}: não há jogo reconhecido dentro do ZIP.`);
+  const out = [];
+  for (const f of found) out.push(await addOne(f));
+  return out;
+}
+async function addOne(file) {
   const ext = (file.name.match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
   if (ext === 'cue') throw new Error(`${file.name}: escolha o arquivo .bin do jogo, não o .cue.`);
   if (file.size > LIMIT.ps1) throw new Error(`${file.name}: maior que 750 MB.`);
   const kind = kindOf(new Uint8Array(await file.slice(0, 0x10200).arrayBuffer()), ext, file.size);
-  if (!kind) throw new Error(`${file.name}: não reconheci como jogo de um dos consoles. Arquivos .zip precisam ser extraídos antes.`);
+  if (!kind) throw new Error(`${file.name}: não reconheci como jogo de um dos consoles.`);
   if (file.size > LIMIT[kind]) throw new Error(`${file.name}: grande demais para ${kind.toUpperCase()}.`);
   // Disco é grande demais para passar inteiro pela memória: identifica pelo começo, fim e tamanho, e guarda o próprio arquivo.
   const big = file.size > LIMIT.gba;

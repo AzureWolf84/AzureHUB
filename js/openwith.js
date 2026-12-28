@@ -3,7 +3,7 @@ import * as games from './games.js';
 import { view, download, kindOf } from './viewer.js';
 import { esc } from './catalog.js';
 
-const ROM = /\.(nes|gb|gbc|gba|sfc|smc|md|gen|smd|bin|img|iso|pbp|chd|z64|n64|v64)$/i;
+const ROM = /\.(nes|gb|gbc|gba|sfc|smc|md|gen|smd|bin|img|iso|pbp|chd|z64|n64|v64|zip)$/i;
 const typed = (name, blob) => new File([blob], name, { type: blob.type || ({ pdf: 'application/pdf', txt: 'text/plain', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' })[name.split('.').pop().toLowerCase()] || 'application/octet-stream' });
 export function targets(file) {
   const out = [['den', 'Visualizador do Den']];

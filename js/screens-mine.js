@@ -136,7 +136,7 @@ export function mine(root, ctx) {
         if (chosen.some((x) => x.type === 'folder')) throw new Error('Pasta não é compartilhada direto. Use Compactar antes.');
         const files = [];
         for (const x of chosen) files.push(new File([await fs.blobOf(x.id)], x.name, { type: x.mime || 'application/octet-stream' }));
-        if (!navigator.canShare?.({ files })) throw new Error('O aparelho não aceita compartilhar estes arquivos. Compacte antes.');
+        if (!navigator.canShare?.({ files })) throw new Error('O Chrome não compartilha este tipo de arquivo. Baixe e envie pelo app Arquivos do Android.');
         try { await navigator.share({ files }); } catch (x) { if (x.name !== 'AbortError') throw x; }
         return;
       }

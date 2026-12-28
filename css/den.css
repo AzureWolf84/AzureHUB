@@ -400,7 +400,7 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .devices .view{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:12px}
 
 /* Emulador */
-.emu .top{justify-content:flex-end}
+.emu .shelfbar{justify-content:flex-end}
 .emu .roms{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:18px 12px}
 .emu .roms li{--tone:#5b6b8c;min-width:0}
 .emu .roms li[data-system=ps1]{--tone:#3d5fd0}.emu .roms li[data-system=snes]{--tone:#7a55c7}.emu .roms li[data-system=md]{--tone:#c23b4e}
