@@ -48,9 +48,11 @@ window.emu = {
         to.width = 480; to.height = Math.max(1, Math.round(480 * from.height / from.width));
         to.getContext('2d').drawImage(from, 0, 0, to.width, to.height); ok(to);
       }), 0)),
+      // A espera interna do núcleo (Asyncify) religa o laço ao acordar, mesmo pausado.
+      // Por isso a pausa é reafirmada a cada chamada; retomar continua valendo uma vez só.
       pause(on) {
-        if (on === paused) return;
-        paused = on; M[on ? 'pauseMainLoop' : 'resumeMainLoop']();
+        if (on) M.pauseMainLoop(); else if (paused) M.resumeMainLoop();
+        paused = on;
       },
       sound(on) { const a = audio(); if (a) (on ? a.resume() : a.suspend()).catch(() => {}); },
       audioState: () => audio()?.state || 'sem som',
