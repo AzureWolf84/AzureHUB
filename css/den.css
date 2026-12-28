@@ -559,3 +559,13 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .usage .bad{color:#e5484d}
 progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-color:var(--accent)}
 .rescue{position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;border-radius:12px;background:#fff;color:#050e29;font-weight:700;text-align:center}
+
+/* Seleção de vários e Abrir com */
+.bar{align-items:center;margin-top:8px}.bar[hidden]{display:none}
+.nodes li.picked{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.tick{flex:0 0 22px;height:22px;border:2px solid var(--ink-soft);border-radius:6px}
+.node[aria-pressed=true] .tick{border-color:var(--accent);background:var(--accent);box-shadow:inset 0 0 0 3px var(--panel)}
+.openwith{width:min(360px,calc(100% - 32px));padding:18px;border:2px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink)}
+.openwith::backdrop{background:#0008}
+.openwith h2{margin:0}.openwith .hint{margin:4px 0 12px;overflow-wrap:anywhere}
+.openwith button{display:block;width:100%;margin-top:8px}

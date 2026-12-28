@@ -86,3 +86,48 @@ export async function purge(now = Date.now()) {
   if (old.length) await destroy(...old.map((n) => n.id));
   return old.length;
 }
+
+/* Recentes, cópia e árvores inteiras */
+export async function touch(id) { const n = (await all()).find((x) => x.id === id); if (n) await putNodes({ ...n, used: Date.now() }); }
+export const recent = (list, max = 20) => list.filter((n) => n.type === 'file' && alive(list, n.id)).sort((a, b) => (b.used || b.at) - (a.used || a.at)).slice(0, max);
+// Grava vários de uma vez: ou entra tudo ou não entra nada.
+async function save(made) {
+  try { await run(['nodes', 'blobs'], 'readwrite', (t) => { for (const { node, blob } of made) { if (blob) t.objectStore('blobs').put({ id: node.id, blob }); t.objectStore('nodes').put(node); } }); }
+  catch (e) { throw e?.name === 'QuotaExceededError' ? new Error('Falta espaço neste aparelho.') : e; }
+}
+export async function copy(ids, parent) {
+  const list = await all(), made = [], taken = [...list];
+  for (const id of ids) {
+    const top = list.find((x) => x.id === id); if (!top || !alive(list, id)) continue;
+    if (parent && under(list, id).includes(parent)) throw new Error(`Não dá para colar "${top.name}" dentro dela mesma.`);
+    const queue = [[top, parent]];
+    while (queue.length) {
+      const [from, into] = queue.shift(), node = { ...from, id: uid(), parent: into, at: Date.now(), trashed: 0 };
+      delete node.used;
+      node.name = freeName(taken, into, from.name); taken.push(node);
+      made.push({ node, blob: from.type === 'file' ? await blobOf(from.id) : null });
+      if (from.type === 'folder') for (const child of childrenOf(list, from.id)) queue.push([child, node.id]);
+    }
+  }
+  await save(made); return made.length;
+}
+// Cria a pasta `name` com o conteúdo de um pacote: [{ path: ['a', 'b.txt'], dir, blob }].
+export async function addTree(parent, name, entries) {
+  const list = await all(), root = { id: uid(), parent, type: 'folder', name: freeName(list, parent, cleanName(name) || 'pasta'), at: Date.now(), trashed: 0 };
+  const made = [{ node: root, blob: null }], taken = [], folders = new Map([['', root.id]]);
+  const folder = (parts) => {
+    let key = '', into = root.id;
+    for (const part of parts) {
+      key += `/${part}`;
+      if (!folders.has(key)) { const node = { id: uid(), parent: into, type: 'folder', name: freeName(taken, into, part), at: root.at, trashed: 0 }; taken.push(node); made.push({ node, blob: null }); folders.set(key, node.id); }
+      into = folders.get(key);
+    }
+    return into;
+  };
+  for (const e of entries) {
+    if (e.dir) { folder(e.path); continue; }
+    const into = folder(e.path.slice(0, -1)), node = { id: uid(), parent: into, type: 'file', name: freeName(taken, into, e.path.at(-1)), mime: e.blob.type, size: e.blob.size, at: root.at, trashed: 0 };
+    taken.push(node); made.push({ node, blob: e.blob });
+  }
+  await save(made); return root;
+}
