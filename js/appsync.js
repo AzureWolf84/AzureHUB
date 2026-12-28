@@ -6,8 +6,10 @@ export const SYNC_APPS = {
     hard: ['categories', 'taskTemplates'], copyOnConflict: ['notes'] },
   // A Garagem guarda tudo num documento só; cada registro vai separado. Exclusões não são repassadas.
   garagem: { name: 'Garagem', doc: 'civicGarageData_v1', channel: 'garagem-familia-sync', hard: [], copyOnConflict: [],
-    stores: ['vehicles', 'maintenance', 'fuel', 'expenses', 'plannedServices', 'odometers', 'recurring', 'checklist', 'readings', 'timedRuns'],
-    hint: 'Fotos, anexos, documentos, músicas e ajustes ficam em cada aparelho. Exclusão: apague nos dois.' },
+    stores: ['vehicles', 'maintenance', 'fuel', 'expenses', 'plannedServices', 'odometers', 'recurring', 'checklist', 'readings', 'timedRuns', 'tracks', 'routes'],
+    // Tipos que entraram depois: o que a conta já tem deles é relido uma vez (só deles, para não trazer de volta o que foi apagado).
+    added: ['tracks', 'routes'],
+    hint: 'Pistas e rotas levam o traçado dos seus caminhos (GPS), cifrado. Fotos, anexos, documentos, músicas, chefes, moedas e ajustes ficam em cada aparelho. Exclusão: apague nos dois.' },
   // O Ponto monta o pacote e faz a mesclagem (o livro de integridade é dele). Aqui só se transporta.
   ponto: { name: 'Registro de Ponto', db: 'ponto-den', stores: ['caixa'], inbox: true, flag: 'azure-den.sync.ponto', hard: [], copyOnConflict: [],
     hint: 'Sem fotos, anexos e ajustes. O que chegar é confirmado dentro do Ponto. Exclusões não são repassadas.' },
@@ -202,13 +204,15 @@ export async function run(state, tools) {
         }
       };
       let seen = st.cursor;
-      for (let more = true, since = st.cursor; more;) {
+      const old = st.cursor || 0, fresh = app.added && st.added !== app.added.join() ? app.added : null;
+      for (let more = true, since = fresh ? 0 : st.cursor; more;) {
         const r = await tools.call('pull', { since });
         for (const row of r.rows) {
           since = row.seq; seen = Math.max(seen, row.seq);
           if (!row.key.startsWith(prefix)) continue;
           const k = row.key.slice(prefix.length);
           if (k.startsWith('~')) parts.set(k, row);
+          else if (row.seq <= old && !fresh?.includes(k.split(':')[0])) continue; // já lido antes
           // O que este aparelho mesmo enviou volta na leitura: não é mudança de ninguém.
           else if (st.sent?.[row.key] !== row.seq) changed = (await merge(db, app, st, local, row, k, tools, parts)) || changed;
         }
@@ -216,6 +220,7 @@ export async function run(state, tools) {
       }
       // Só avança depois de ler tudo: partes e item não podem ficar em passadas diferentes.
       st.cursor = seen;
+      if (app.added) st.added = app.added.join();
       const now = await readAll(db, app, tools.digest), units = [];
       st.sent = st.sent || {}; st.skip = {};
       const big = [];
