@@ -1,6 +1,6 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.30.0`;
+const CACHE = `${PREFIX}1.31.0`;
 // Núcleos dos consoles são grandes: entram no primeiro uso e sobrevivem às atualizações do Den.
 const CORES = `${PREFIX}nucleos-1`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
