@@ -689,3 +689,14 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
 .agenda form{margin-bottom:18px}
 .agenda .field input,.agenda .field select{display:block;width:100%;max-width:none;min-width:0;min-height:46px;margin-top:6px;padding:0 10px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
 .agenda .field{margin-top:10px}
+
+/* Conquistas */
+.trophies input{width:100%;margin-top:8px;min-height:44px}
+.trophies progress{width:100%;height:8px;accent-color:var(--accent)}
+.trophies .found,.trophies .cheevos{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.trophies .found button{width:100%}
+.trophies .cheevos li{display:flex;gap:10px;align-items:flex-start;text-align:left;opacity:.65}
+.trophies .cheevos li.won{opacity:1}
+.trophies .cheevos img{flex:none;width:48px;height:48px;border-radius:8px}
+.trophies .cheevos b,.trophies .cheevos span,.trophies .cheevos small{display:block;line-height:1.3}
+.trophies .cheevos span{font-size:13px}.trophies .cheevos small{color:var(--ink-soft);font-size:12px}

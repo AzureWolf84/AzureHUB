@@ -2,6 +2,7 @@
 import * as games from './games.js';
 import { SYSTEM } from './emu-pads.js';
 import { esc } from './catalog.js';
+import { gameSheet } from './screens-ra.js';
 
 const bytes = (n) => n < 1048576 ? `${Math.ceil(n / 1024)} KB` : `${Math.round(n / 1048576)} MB`;
 const mark = (title) => title.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 3).map((w) => (/^\d+$|^[A-Z]\d+$/.test(w) ? w : w[0])).join('').toUpperCase() || '?';
@@ -27,6 +28,7 @@ export async function options(id, repaint, say) {
   d.className = 'openwith gameopt'; d.setAttribute('aria-label', `Opções de ${title}`);
   d.innerHTML = `<h2>${esc(title)}</h2><p class="hint">${esc(g.name)}</p>
     <form data-rename><input maxlength="80" aria-label="Nome na estante" value="${esc(g.title || [title, sub].filter(Boolean).join(' - '))}"><button class="btn small">Salvar nome</button></form>
+    <button type="button" class="btn alt" data-x="ra">Conquistas</button>
     <label class="btn alt file">Escolher capa<input type="file" accept="image/*" data-cover></label>
     <button type="button" class="btn alt" data-x="auto">Usar capa do jogo</button>
     <button type="button" class="btn danger" data-x="remove">Remover jogo</button><button type="button" class="link" data-x="close">Fechar</button>`;
@@ -45,6 +47,7 @@ export async function options(id, repaint, say) {
   d.addEventListener('click', async (e) => {
     const what = e.target.closest('[data-x]')?.dataset.x; if (!what) return;
     if (what === 'close') return d.close();
+    if (what === 'ra') { d.close(); return gameSheet(id); }
     if (what === 'auto') { await games.write(id, 'capa', null); await games.update(id, { custom: false }); return done('A capa volta na próxima vez que jogar.'); }
     if (!sure) { sure = true; e.target.textContent = 'Confirmar: apaga o jogo e o progresso'; return; }
     await games.remove(id); done('Jogo removido.');

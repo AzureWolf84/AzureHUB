@@ -4,6 +4,7 @@ import { load } from './emu-core.js';
 import { SYSTEM, BUZZ, padsHtml, touchPads } from './emu-pads.js';
 import { ICONS } from './icons.js';
 import { paintShelf, options, saveCover } from './emu-shelf.js';
+import { accountSheet } from './screens-ra.js';
 
 const KEYBOARD = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyX: 'a', KeyZ: 'b', KeyS: 'x', KeyA: 'y', KeyQ: 'l', KeyW: 'r', KeyE: 'l2', KeyR: 'r2', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select' };
 // Nintendo 64 no teclado: E é o Z e I, J, K, L são os quatro botões C.
@@ -23,8 +24,8 @@ const prefs = {
 export const emuScreen = {
   title: 'Emulador', icon: ICONS.jogar, size: [620, 720],
   html: () => `<div class="emu"><div class="shelf">
-    <div class="row shelfbar"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp,.chd,.z64,.n64,.v64,.zip" multiple></label><a class="btn alt" data-trophies href="https://antelmojogosfechados.lovable.app/trofeus" target="_blank" rel="noopener noreferrer">Conquistas</a></div><ul class="roms"></ul>
-    <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive, PlayStation e Nintendo 64 (experimental: parte dos jogos fica lenta, com falhas de imagem ou não abre; ROMs .z64, .n64 ou .v64 de até 64 MB). Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida. Jogos em .zip são abertos aqui mesmo. “Conquistas” abre os troféus do RetroAchievements no Jogos Fechados (precisa de internet e da conta configurada lá); jogar no Den não desbloqueia conquistas.</p></details>
+    <div class="row shelfbar"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp,.chd,.z64,.n64,.v64,.zip" multiple></label><button type="button" class="btn alt" data-do="trophies">Conquistas</button></div><ul class="roms"></ul>
+    <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive, PlayStation e Nintendo 64 (experimental: parte dos jogos fica lenta, com falhas de imagem ou não abre; ROMs .z64, .n64 ou .v64 de até 64 MB). Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida. Jogos em .zip são abertos aqui mesmo. “Conquistas” consulta o RetroAchievements (precisa de internet e da sua Web API Key); jogar no Den não desbloqueia conquistas.</p></details>
     <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>
     <div class="pads"></div><p class="flash" aria-hidden="true"></p><button type="button" class="menubtn" data-do="menu" aria-expanded="false">Menu</button>
@@ -162,6 +163,7 @@ export const emuScreen = {
       const what = b.dataset.do, id = b.closest('li')?.dataset.id;
       if (what === 'play') return start(id);
       if (what === 'options') return options(id, paint, say);
+      if (what === 'trophies') return accountSheet();
       if (what === 'menu') return showMenu(!menu);
       if (what === 'resume') return showMenu(false);
       if (what === 'exit') { await quit(); return paint(); }
