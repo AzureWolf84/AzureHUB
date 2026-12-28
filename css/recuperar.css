@@ -1,0 +1,9 @@
+/* Folha própria: a recuperação não depende do restante do Den. */
+body{margin:0;background:#050e29;color:#eaf4ff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:24px 18px}
+h1{font-size:24px}h2{font-size:18px;margin:0}
+section{margin:16px 0;padding:16px;border:1px solid #24427e;border-radius:14px;background:#081638}
+button{min-height:48px;padding:0 20px;border:0;border-radius:12px;background:#7fe9ff;color:#04122b;font:inherit;font-weight:700}
+button:disabled{opacity:.5}
+a{color:#7fe9ff}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}

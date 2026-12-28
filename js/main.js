@@ -154,7 +154,8 @@ document.addEventListener('click', (e) => { if (held) { held = false; e.preventD
 
 const dock = $('dock');
 // O emulador fica ao lado de Apps, sempre à vista.
-const places = [['inicio', 'Início'], ...Object.entries(SCREENS).map(([id, s]) => [id, s.title])];
+// O Sistema abre por Ajustes, Painel ou Procurar: o menu inferior não comporta mais um item.
+const places = [['inicio', 'Início'], ...Object.entries(SCREENS).filter(([id]) => id !== 'sistema').map(([id, s]) => [id, s.title])];
 places.splice(2, 0, ['emulador', 'Emulador']);
 dock.innerHTML = `${places.map(([id, t]) => `<button type="button" data-screen="${id}">${ICONS[id === 'emulador' ? 'jogar' : id]}<span>${t}</span></button>`).join('')}<span class="running" id="running"></span>`;
 dock.addEventListener('click', (e) => {
@@ -222,11 +223,13 @@ $('eyes').innerHTML = EYES;
 const context = { toast, paintWolves, define, esc: cat.esc, open: openScreen, launch, closeScreen, minimizeScreen, maximize: wm.maximize, refresh, fillAbout, replay: startBoot, arrange: () => { if (wm.isPhone() && fromHash()) location.hash = 'inicio'; else wm.home(); home.arrange(); } };
 wm.init(context, paintDock);
 shell.init(context);
-initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc gba advance snes super mega drive sega playstation ps1 rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
+initPalette(context, [...Object.entries(SCREENS).map(([id, x]) => ({ id, icon: id, title: x.title, words: { ajustes: 'tema lobo abertura favoritos catalogo importar exportar', aparelhos: 'bateria nome dispositivo', arquivos: 'enviar transferir meus pastas lixeira', sistema: 'armazenamento espaco atualizar versao diagnostico recuperacao', apps: 'projetos catalogo' }[id] || '' })), { id: 'novo', icon: 'plus', title: 'Adicionar projeto', words: 'novo artefato link lovable chatgpt gemini copilot' }, { id: 'resumo', icon: 'resumo', title: 'Seu dia', words: 'resumo hoje permissao autorizar batidas contas tarefas devocional corridas' }, { id: 'emulador', icon: 'jogar', title: 'Emulador', words: 'jogos nes nintendo game boy gbc gba advance snes super mega drive sega playstation ps1 rom' }, ...ACTIONS.map((a) => ({ id: `acao-${a.id}`, icon: a.icon, title: a.title, sub: 'Ação rápida', words: a.words }))]);
 $('actions').innerHTML = homeActions();
 $('search').innerHTML = `${ICONS.busca}<span>Procurar</span>`; $('search').addEventListener('click', openPalette);
 if (wantsIntro(get('intro'), get('introDay'), today())) startBoot(); else endBoot();
 set('introDay', today());
+// A tela já está montada: o vigia não precisa oferecer a recuperação.
+document.documentElement.dataset.ready = '1';
 paintDock({ visible: [], active: null, all: [] });
 home.init(context); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();

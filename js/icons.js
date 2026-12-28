@@ -6,6 +6,7 @@ export const ICONS = {
   arquivos: icon('<path d="M4 20V4h6l2 3h8v13z"/><path d="M12 17v-6m-3 3 3-3 3 3"/>'),
   aparelhos: icon('<rect x="3" y="5" width="12" height="14" rx="2"/><rect x="14" y="9" width="7" height="12" rx="2" fill="var(--bar)"/><path d="M7 16h3"/>'),
   backup: icon('<path d="M4 7v10c0 2 4 3.5 8 3.5s8-1.5 8-3.5V7"/><ellipse cx="12" cy="7" rx="8" ry="3.5"/><path d="M4 12c0 2 4 3.5 8 3.5s8-1.5 8-3.5"/>'),
+  sistema: icon('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M7 11h2.500l1.500-3 2 6 1.500-3H17"/>'),
   ajustes: icon('<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/>'),
   min: icon('<path d="M6 17h12"/>'), max: icon('<rect x="6" y="6" width="12" height="12" rx="1.5"/>'), close: icon('<path d="m6.5 6.5 11 11m0-11-11 11"/>'),
   full: icon('<path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>'), more: icon('<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="3"/>'),

@@ -550,3 +550,12 @@ dialog.locked[open]{display:grid;place-content:center;justify-items:center;gap:1
 .pager{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .viewer .page{align-self:stretch;flex:1;min-height:0;overflow:auto;text-align:center}
 .viewer .page canvas{display:block;margin:0 auto;background:#fff}
+
+/* Sistema e socorro na abertura */
+.usage{list-style:none;margin:12px 0 0;padding:0}
+.usage li{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid var(--line)}
+.usage span{min-width:0}.usage small{display:block;font-size:13px;color:var(--ink-soft)}
+.usage b{text-align:right;font-variant-numeric:tabular-nums}
+.usage .bad{color:#e5484d}
+progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-color:var(--accent)}
+.rescue{position:fixed;z-index:99;left:12px;right:12px;bottom:12px;padding:14px;border-radius:12px;background:#fff;color:#050e29;font-weight:700;text-align:center}
