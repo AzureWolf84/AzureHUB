@@ -651,3 +651,5 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
 .details dt{color:var(--ink-soft)}.details dd{margin:0;overflow-wrap:anywhere}
 .editor textarea{flex:1;min-height:0;margin:0;padding:14px;border:0;resize:none;background:var(--panel);color:var(--ink);font:15px/1.5 ui-monospace,monospace}
 .editor .hint{margin:0;padding:6px 16px calc(6px + env(safe-area-inset-bottom));min-height:2em}
+[data-trash] .nodes li{flex-wrap:wrap}
+[data-trash] .nodes .node{flex:1;text-align:left}
