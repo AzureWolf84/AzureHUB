@@ -23,7 +23,7 @@ export const emuScreen = {
     <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida.</p></details>
     <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>
-    <div class="pads"></div><button type="button" class="menubtn" data-do="menu" aria-expanded="false">Menu</button>
+    <div class="pads"></div><p class="flash" aria-hidden="true"></p><button type="button" class="menubtn" data-do="menu" aria-expanded="false">Menu</button>
     <div class="row tools2"><button type="button" class="btn small" data-do="resume">Continuar jogando</button><button type="button" class="btn alt small" data-do="full">Tela cheia</button><button type="button" class="btn alt small" data-do="save">Salvar ponto</button><button type="button" class="btn alt small" data-do="load">Voltar ao ponto</button><button type="button" class="btn alt small" data-do="sound" aria-pressed="true">Som ligado</button><button type="button" class="btn alt small" data-do="buzz"></button><button type="button" class="btn alt small" data-do="pads" hidden></button><button type="button" class="btn alt small" data-do="exit">Sair do jogo</button></div></div>
     <p role="status" data-msg></p></div>`,
   wire(el) {
@@ -31,7 +31,12 @@ export const emuScreen = {
     let run = null, game = null, audio = null, raf = 0, last = 0, acc = 0, gone = false, starting = false, menu = false, coverAt = 0, session = 0, flushAt = 0, muted = false, pad = false, stuck = 0, seen = -1;
     let buzzLevel = Math.max(0, BUZZ.findIndex((b) => b[0] === prefs.get('buzz', 'low'))), always = prefs.get('pads', 'auto') === 'always';
     const held = new Map(), padDown = new Set();
-    const say = (text) => { msg.textContent = text; };
+    // Em tela cheia a linha de avisos fica fora da vista: o mesmo texto aparece sobre o jogo por 2,5 s.
+    let flashTimer = 0;
+    const say = (text) => {
+      msg.textContent = text;
+      const f = $('.flash'); f.textContent = text; clearTimeout(flashTimer); flashTimer = setTimeout(() => { f.textContent = ''; }, 2500);
+    };
 
     async function paint() {
       $('[data-do=nobios]').hidden = !(await games.bios());
@@ -158,8 +163,8 @@ export const emuScreen = {
       if (what === 'pads') { always = !always; prefs.set('pads', always ? 'always' : 'auto'); showPads(); return; }
       if (!run) return;
       try {
-        if (what === 'save') { await games.write(game.id, 'state', run.state()); say('Ponto salvo.'); }
-        if (what === 'load') { const s = await games.read(game.id, 'state'); if (!s) return say('Ainda não há ponto salvo neste jogo.'); releaseAll(); run.restore(s); say('Voltou ao ponto salvo.'); }
+        if (what === 'save') { await games.write(game.id, 'state', run.state()); say('Ponto salvo.'); showMenu(false); }
+        if (what === 'load') { const s = await games.read(game.id, 'state'); if (!s) return say('Ainda não há ponto salvo neste jogo.'); releaseAll(); run.restore(s); say('Voltou ao ponto salvo.'); showMenu(false); }
       } catch { say(what === 'save' ? 'Não consegui salvar o ponto.' : 'O ponto salvo não pôde ser carregado.'); }
     });
     const keys = (e) => {

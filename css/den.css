@@ -578,7 +578,8 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
 .openwith button{display:block;width:100%;margin-top:8px}
 
 /* Jogo em tela cheia: a imagem usa toda a altura; os botões ficam por cima, nas laterais. */
-.emu .menubtn,.emu [data-do=resume]{display:none}
+.emu .menubtn,.emu [data-do=resume],.emu .flash{display:none}
+.emu .play:fullscreen .flash:not(:empty){display:block;position:absolute;z-index:3;top:50px;left:50%;translate:-50% 0;margin:0;padding:8px 16px;border-radius:99px;background:#0f224fe6;color:#eaf4ff;font-weight:700;white-space:nowrap;pointer-events:none}
 .emu .play:fullscreen:not([hidden]){display:block;position:relative;padding:0;overflow:hidden;background:#000;color:#eaf4ff}
 .emu .play:fullscreen .screen{position:absolute;inset:0;align-items:center;border-radius:0}
 .emu .play:fullscreen .screen iframe,.emu .play:fullscreen .screen canvas:not([hidden]){width:min(100vw,calc(100dvh * var(--ratio,4/3)));height:min(100dvh,calc(100vw / (var(--ratio,4/3))));max-width:none;max-height:none;aspect-ratio:auto;object-fit:contain}
