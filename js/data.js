@@ -65,6 +65,43 @@ export const BASE = [
   "source": "GitHub"
  },
  {
+  "id": "gh:Registro-de-Trabalhos",
+  "slug": "trabalhos",
+  "repo": "Registro-de-Trabalhos",
+  "name": "Registro de Trabalhos",
+  "short": "Trabalhos",
+  "category": "Trabalho",
+  "about": "Atividades do dia, evidências e e-mail",
+  "use": [
+   "Registre cada atividade na tela Hoje e anexe as evidências.",
+   "No fim do expediente, sele o dia depois de conferir o resumo.",
+   "Em E-mail do dia, copie o corpo e cole no Outlook."
+  ],
+  "version": "1.6.0",
+  "updated": "2026-12-28T23:06:00Z",
+  "changelog": true,
+  "history": [
+   {
+    "title": "Versão 1.6.0",
+    "date": "2026-12-28",
+    "notes": [
+     "Instalável como aplicativo e funciona sem internet.",
+     "Nome do remetente em Configurações; jornada aceita minutos."
+    ]
+   },
+   {
+    "title": "Versão 1.5.0",
+    "date": "2026-12-28",
+    "notes": [
+     "Auditoria e correções: backup, gravação simultânea, selagem e rascunho."
+    ]
+   }
+  ],
+  "icon": "icons/apps/trabalhos.webp",
+  "image": "shots/trabalhos.webp",
+  "source": "GitHub"
+ },
+ {
   "id": "gh:Tarefas-App",
   "slug": "tarefas",
   "repo": "Tarefas-App",

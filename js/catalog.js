@@ -5,7 +5,7 @@ import { get, set } from './prefs.js';
 export const CATEGORIES = ['Trabalho', 'Família', 'Pessoal', 'Jogos'];
 export const SOURCES = ['GitHub', 'Claude', 'Lovable', 'ChatGPT', 'Gemini', 'Copilot', 'Outro'];
 export const MAX_FAVS = 24;
-const DEFAULT_FAVS = ['ponto', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'gestacao'].map((s) => BASE.find((b) => b.slug === s).id);
+const DEFAULT_FAVS = ['ponto', 'trabalhos', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'gestacao'].map((s) => BASE.find((b) => b.slug === s).id);
 
 // Os apps do GitHub Pages ficam no mesmo endereço do Den; em outro lugar (prévia), só abrem em nova aba.
 const h = location.hostname;
