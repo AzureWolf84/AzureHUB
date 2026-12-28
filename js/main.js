@@ -7,7 +7,7 @@ import { ICONS } from './icons.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
 import * as lock from './lock.js';
-import { appScreen, fichaScreen, formScreen, iconOf, opener, favClick, canEmbed, askNext, withQuery, showCategory } from './screens-apps.js';
+import { appScreen, fichaScreen, formScreen, iconOf, opener, favClick, canEmbed, askNext, withQuery, showCategory, openAway } from './screens-apps.js';
 import { routeScreen } from './screens-rota.js';
 import { emuScreen } from './screens-emu.js';
 import { dayScreen, homeDay, homeActions } from './screens-day.js';
@@ -145,7 +145,7 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevent
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-app],[data-open-ficha],[data-fav],[data-go],[data-day-no]'); if (!b || held) return;
   if (b.dataset.go) openScreen(b.dataset.go); else if ('dayNo' in b.dataset) { days.grant([]); toast('Para ligar depois: Ajustes, Resumo do dia'); }
-  else if (b.dataset.app) openScreen(`app-${b.dataset.app}`); else if (b.dataset.openFicha) openScreen(`ficha-${b.dataset.openFicha}`); else favClick(b.dataset.fav, toast);
+  else if (b.dataset.app) { if (!openAway(b.dataset.app)) openScreen(`app-${b.dataset.app}`); } else if (b.dataset.openFicha) openScreen(`ficha-${b.dataset.openFicha}`); else favClick(b.dataset.fav, toast);
 });
 let held = false;
 document.addEventListener('pointerdown', () => { held = false; }, true);

@@ -176,14 +176,26 @@ export const askNext = (slug, query) => queries.set(slug, query);
 export const withQuery = (url, query) => { const u = new URL(url); for (const [k, v] of Object.entries(query || {})) u.searchParams.set(k, v); return u.href; };
 // Com um navegador escolhido nos Ajustes, o menu oferece só ele; sem escolha, os dois de sempre.
 const awayItems = (url) => (!android ? '' : (chosen() ? [chosen()] : [BROWSERS.chrome, BROWSERS.samsung]).map(([name, pkg]) => `<a role="menuitem" href="${esc(intent(url, pkg))}">Abrir no ${name}</a>`).join(''));
+// Apps que a pessoa mandou abrir sempre no Firefox (só Android; vale neste aparelho).
+const firefoxLink = (url) => intent(url, BROWSERS.firefox[1]);
+const goesAway = (slug) => android && get('away').includes(slug);
+// O toque no ícone já sai direto. Os outros caminhos (busca, endereço) caem no painel com o botão.
+const follow = (link) => { const a = link.cloneNode(true); document.body.append(a); a.click(); a.remove(); };
+export function openAway(slug) {
+  const i = cat.bySlugOf(slug); if (!goesAway(slug) || !i || i.mode !== 'app') return false;
+  const link = document.createElement('a'); link.href = firefoxLink(i.url);
+  if (i.guarded && lock.enabled()) lock.verify().then((ok) => { if (ok) follow(link); }); else follow(link);
+  return true;
+}
+
 export const appScreen = (slug) => {
   const i = cat.bySlugOf(slug); if (!i || i.mode !== 'app') return null;
-  const embed = canEmbed(i);
-  const menu = `<div class="menu" role="menu" hidden><a role="menuitem" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a>${awayItems(i.url)}<button type="button" role="menuitem" data-copy>Copiar endereço</button>${embed ? '<button type="button" role="menuitem" data-reload>Recarregar o app</button>' : ''}<button type="button" role="menuitem" data-open-ficha="${esc(slug)}">Ver ficha</button><p>Cada navegador guarda dados próprios. Aberto em outro, o app aparece sem os seus registros.</p></div>`;
+  const out = goesAway(slug), embed = canEmbed(i) && !out;
+  const menu = `<div class="menu" role="menu" hidden><a role="menuitem" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a>${awayItems(i.url)}${android ? `<button type="button" role="menuitemcheckbox" aria-checked="${out}" data-always>${out ? 'Parar de abrir sempre no Firefox' : 'Sempre abrir no Firefox'}</button>` : ''}<button type="button" role="menuitem" data-copy>Copiar endereço</button>${embed ? '<button type="button" role="menuitem" data-reload>Recarregar o app</button>' : ''}<button type="button" role="menuitem" data-open-ficha="${esc(slug)}">Ver ficha</button><p>Cada navegador guarda dados próprios. Aberto em outro, o app aparece sem os seus registros.</p></div>`;
   return {
     app: true, title: i.name, short: i.short, icon: iconOf(i), size: i.wide ? [1040, 680] : [480, 680],
     tools: `<button type="button" data-more aria-label="Mais opções" title="Mais opções" aria-haspopup="menu" aria-expanded="false">${ICONS.more}</button>${embed ? `<button type="button" data-full aria-label="Tela cheia" title="Tela cheia">${ICONS.full}</button>` : ''}`,
-    html: () => `${menu}${embed ? `<div class="frame"><div class="loading">${iconOf(i)}<span>Abrindo ${esc(i.name)}</span></div></div>` : `<div class="away">${i.image ? `<img src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div><h3>${esc(i.name)}</h3><p>Nesta prévia, o app abre em outra aba. No endereço publicado do Azure Den, ele abre aqui dentro, com os seus dados.</p><a class="btn" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a></div></div>`}`,
+    html: () => `${menu}${embed ? `<div class="frame"><div class="loading">${iconOf(i)}<span>Abrindo ${esc(i.name)}</span></div></div>` : `<div class="away">${i.image ? `<img src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div><h3>${esc(i.name)}</h3><p>${out ? 'Você escolheu abrir este app no Firefox. Os registros dele ficam guardados lá.' : 'Nesta prévia, o app abre em outra aba. No endereço publicado do Azure Den, ele abre aqui dentro, com os seus dados.'}</p><a class="btn" href="${esc(out ? firefoxLink(i.url) : i.url)}" ${out ? 'data-firefox' : 'target="_blank" rel="noopener"'}>${out ? 'Abrir no Firefox' : 'Abrir em nova aba'}</a></div></div>`}`,
     wire(el, ctx) {
       const more = el.querySelector('[data-more]'), m = el.querySelector('.menu'), box = el.querySelector('.frame');
       const toggle = (on) => { m.hidden = !on; more.setAttribute('aria-expanded', String(on)); if (on) m.querySelector('a').focus(); };
@@ -195,8 +207,19 @@ export const appScreen = (slug) => {
         const b = e.target.closest('a,button'); if (!b) return; toggle(false);
         // Abrir fora também passa pela biometria.
         if (b.tagName === 'A' && i.guarded && lock.enabled()) { e.preventDefault(); if (await lock.verify()) { const a = b.cloneNode(true); document.body.append(a); a.click(); a.remove(); } return; }
+        if ('always' in b.dataset) {
+          const on = !get('away').includes(slug);
+          set('away', on ? [...get('away'), slug] : get('away').filter((x) => x !== slug));
+          b.textContent = on ? 'Parar de abrir sempre no Firefox' : 'Sempre abrir no Firefox'; b.setAttribute('aria-checked', String(on));
+          ctx.toast(on ? 'O próximo toque no ícone abre no Firefox' : 'Volta a abrir dentro do Den');
+        }
         if ('copy' in b.dataset) { try { await navigator.clipboard.writeText(i.url); ctx.toast('Endereço copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } }
         if ('reload' in b.dataset && !box.querySelector('.lockveil')) mount();
+      });
+      el.querySelector('[data-firefox]')?.addEventListener('click', async (e) => {
+        if (!(i.guarded && lock.enabled())) return;
+        const link = e.currentTarget; e.preventDefault();
+        if (await lock.verify()) { const a = link.cloneNode(true); document.body.append(a); a.click(); a.remove(); }
       });
       function mount() {
         box.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.title = i.name;
