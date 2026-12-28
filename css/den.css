@@ -624,3 +624,30 @@ progress[data-bar]{display:block;width:100%;height:10px;margin-top:10px;accent-c
   .emu .roms .hero{grid-column:span 2}
   .emu .roms .hero .cover{aspect-ratio:16/9;max-height:40vh}
 }
+
+/* Gerenciador de arquivos: abas, grade, miniaturas, Início e editor */
+.tabs{overflow-x:auto;scrollbar-width:none}.tabs .btn{flex:none}
+.viewbar{align-items:center}.viewbar[hidden]{display:none}
+.viewbar label{display:flex;align-items:center;gap:6px;font-size:14px}
+.viewbar select{min-height:44px;padding:0 8px;border:2px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+.node .mini{flex:none;width:40px;height:40px;object-fit:cover;border-radius:8px}
+.node>.ext{flex:none}
+.nodes.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:8px;margin-top:8px}
+.nodes.grid li{flex-direction:column;align-content:start;border:2px solid var(--line);border-radius:14px;padding:4px}
+.nodes.grid .node{flex:none;flex-direction:column;width:100%;text-align:center;gap:6px}
+.nodes.grid .node>span:last-child{flex:none;width:100%}
+.nodes.grid .node b{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nodes.grid .node small{font-size:11px}
+.nodes.grid .mini{width:100%;height:84px}
+.nodes.grid .node>.i,.nodes.grid .node>.ext{display:grid;place-content:center;width:64px;height:84px}
+.nodes.grid li:has(.acts),.nodes.grid .none{grid-column:1/-1}
+.places{margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.place{display:block;min-height:76px;padding:12px 14px;border:2px solid var(--line);border-radius:16px;background:var(--panel-2);color:inherit;text-align:left}
+.place b,.place small{display:block;overflow-wrap:anywhere}.place small{margin-top:4px;font-size:13px;color:var(--ink-soft)}
+.usage{list-style:none;margin:0;padding:0}
+.usage li{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;min-height:32px;font-size:14px}
+.usage meter{width:100%;height:14px}
+.details dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0}
+.details dt{color:var(--ink-soft)}.details dd{margin:0;overflow-wrap:anywhere}
+.editor textarea{flex:1;min-height:0;margin:0;padding:14px;border:0;resize:none;background:var(--panel);color:var(--ink);font:15px/1.5 ui-monospace,monospace}
+.editor .hint{margin:0;padding:6px 16px calc(6px + env(safe-area-inset-bottom));min-height:2em}

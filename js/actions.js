@@ -5,6 +5,6 @@ export const ACTIONS = [
   { id: 'tarefa', title: 'Nova tarefa', icon: 'tarefa', slug: 'tarefas', query: { acao: 'tarefa' }, say: 'tarefa', words: 'criar adicionar' },
   { id: 'nota', title: 'Nova nota', icon: 'nota', slug: 'tarefas', query: { acao: 'nota' }, say: 'nota', words: 'anotar escrever' },
   { id: 'digitalizar', title: 'Digitalizar', icon: 'digitalizar', slug: 'scanner', query: { action: 'scan' }, words: 'scanner documento foto' },
-  { id: 'enviar', title: 'Enviar arquivo', icon: 'arquivos', screen: 'arquivos', words: 'transferir mandar' },
+  { id: 'enviar', title: 'Enviar arquivo', icon: 'arquivos', screen: 'arquivos', tab: 'envios', words: 'transferir mandar' },
   { id: 'jogar', title: 'Jogar', icon: 'jogar', screen: 'apps', category: 'Jogos', words: 'jogo racing warrior' },
 ];

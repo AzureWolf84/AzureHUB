@@ -4,6 +4,7 @@ import * as alerts from './alerts.js';
 import { drawScene } from './scene.js';
 import { wolfSvg } from './wolves.js';
 import { SCREENS } from './screens.js';
+import { askTab } from './screens-files.js';
 import { ICONS } from './icons.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
@@ -125,7 +126,7 @@ function launch(i) {
 // Ação rápida: com o app já aberto, só traz para a frente e avisa; recarregar perderia o que está em andamento.
 function act(id) {
   const a = ACTIONS.find((x) => x.id === id); if (!a) return;
-  if (a.screen) { if (a.category) showCategory(a.category); return openScreen(a.screen); }
+  if (a.screen) { if (a.category) showCategory(a.category); if (a.tab) askTab(a.tab); return openScreen(a.screen); }
   const i = cat.bySlugOf(a.slug), win = `app-${a.slug}`; if (!i) return;
   if (!canEmbed(i)) return launch({ mode: 'link', url: withQuery(i.url, a.query) });
   if (wm.state().ids.includes(win)) { openScreen(win); if (a.say) document.querySelector(`.win[data-id=${win}] iframe`)?.contentWindow.postMessage({ den: a.say }, location.origin); }
@@ -236,16 +237,16 @@ paintDock({ visible: [], active: null, all: [] });
 home.init(context); cat.onChange(paintDay); cat.onChange(paintMap); days.onDay(paintDay);
 await cat.load();
 paintMap();
-await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => openScreen('arquivos'), 'arquivos'); }, (name) => {
+await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de outro aparelho', 'arquivos').catch(() => {}); if (hash() !== 'arquivos') toast('Chegou um envio de outro aparelho', 'Ver', () => { askTab('envios'); openScreen('arquivos'); }, 'arquivos'); }, (name) => {
   alerts.notify('den-aparelho', 'Um aparelho novo entrou na sua conta', 'aparelhos').catch(() => {});
   toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'), 'aparelhos');
 });
-navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) openScreen(e.data.open); });
+navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) { if (e.data.open === 'arquivos') askTab('envios'); openScreen(e.data.open); } });
 // Voltou do login da Microsoft.
 const cloud = await completeLogin();
 if (cloud) { openScreen('arquivos'); if (cloud.error) toast(cloud.error); }
 // Veio do menu Compartilhar do Android.
-if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); openScreen('arquivos'); }
+if (new URLSearchParams(location.search).has('compartilhado')) { history.replaceState(null, '', location.pathname); askTab('envios'); openScreen('arquivos'); }
 if (!fromInvite() && !fromShortcut() && fromHash()) wm.show(fromHash());
 dropOldSession(); setupOffline(); refresh();
 // Lixeira de arquivos: o que passou de 30 dias sai de vez.

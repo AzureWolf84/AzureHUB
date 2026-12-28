@@ -8,6 +8,8 @@ import * as files from './files.js';
 import { mine, pending } from './screens-mine.js';
 import { oneDrive } from './screens-onedrive.js';
 import { takeReturn } from './onedrive.js';
+import { deviceTab } from './screens-device.js';
+import { homeTab } from './screens-home.js';
 
 const BOX = 'den-compartilhado';
 const size = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(2).replace('.', ',')} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`);
@@ -195,22 +197,37 @@ const transfers = {
   },
 };
 
-// Três abas na mesma tela. Os envios continuam ativos mesmo com a outra aba à vista.
+// Cinco abas na mesma tela. Os envios continuam ativos mesmo com outra aba à vista.
+const TABS = [['inicio', 'Início'], ['meus', 'Meus arquivos'], ['aparelho', 'Aparelho'], ['envios', 'Envios'], ['nuvem', 'OneDrive']];
+// Quem abre os Arquivos para um fim certo (envio recebido, compartilhar) diz qual aba quer.
+let asked = '';
+export function askTab(tab) { asked = tab; dispatchEvent(new Event('den-tab')); }
 export const filesScreen = {
-  html: () => `<div class="seg tabs" role="group" aria-label="Arquivos"><button type="button" class="btn small" data-tab="envios" aria-pressed="true">Envios</button><button type="button" class="btn small alt" data-tab="meus" aria-pressed="false">Meus arquivos</button><button type="button" class="btn small alt" data-tab="nuvem" aria-pressed="false">OneDrive</button></div><div data-files></div><div data-mine class="mine" hidden></div><div data-cloud hidden></div>`,
+  html: () => `<div class="seg tabs" role="group" aria-label="Arquivos">${TABS.map(([id, label], i) => `<button type="button" class="btn small${i ? ' alt' : ''}" data-tab="${id}" aria-pressed="${!i}">${label}</button>`).join('')}</div>
+    <div class="mine" data-home></div><div class="mine" data-mine hidden></div><div class="mine" data-device hidden></div><div data-files hidden></div><div class="mine" data-cloud hidden></div>`,
   wire(el, ctx) {
-    const offSend = transfers.wire(el, ctx), offMine = mine(el.querySelector('[data-mine]'), ctx), cloud = oneDrive(el.querySelector('[data-cloud]'), ctx);
-    const show = (tab) => {
-      el.querySelector('[data-files]').hidden = tab !== 'envios'; el.querySelector('[data-mine]').hidden = tab !== 'meus';
-      el.querySelector('[data-cloud]').hidden = tab !== 'nuvem'; if (tab === 'nuvem') cloud.open();
-      for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('alt', !on); }
-    };
+    const at = (s) => el.querySelector(s);
+    const offSend = transfers.wire(el, ctx), offMine = mine(at('[data-mine]'), ctx), cloud = oneDrive(at('[data-cloud]'), ctx), phone = deviceTab(at('[data-device]'), ctx);
+    const home = homeTab(at('[data-home]'), ctx, (tab) => show(tab));
+    const panes = { inicio: '[data-home]', meus: '[data-mine]', aparelho: '[data-device]', envios: '[data-files]', nuvem: '[data-cloud]' };
+    function show(tab) {
+      for (const [id, sel] of Object.entries(panes)) at(sel).hidden = id !== tab;
+      for (const b of el.querySelectorAll('[data-tab]')) { const on = b.dataset.tab === tab; b.setAttribute('aria-pressed', String(on)); b.classList.toggle('alt', !on); if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+      if (tab === 'inicio') home.open();
+      else if (tab === 'aparelho') phone.open();
+      else if (tab === 'nuvem') cloud.open();
+      else if (tab === 'meus') dispatchEvent(new Event('den-files'));
+    }
     const reveal = () => show('meus');
+    const follow = () => { if (asked) { const tab = asked; asked = ''; show(tab); } };
     addEventListener('den-reveal', reveal);
-    el.querySelector('.tabs').addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]')?.dataset.tab; if (tab) show(tab); });
-    // Sem conta de dono não há envio: abre direto nos arquivos do aparelho.
-    if (acc.info()?.role !== 'dono' && !location.search.includes('compartilhado') || pending()) show('meus');
+    addEventListener('den-tab', follow);
+    at('.tabs').addEventListener('click', (e) => { const tab = e.target.closest('[data-tab]')?.dataset.tab; if (tab) show(tab); });
     if (takeReturn()) show('nuvem');
-    return () => { removeEventListener('den-reveal', reveal); offSend?.(); offMine(); cloud.off(); };
+    else if (pending()) show('meus');
+    else if (asked) follow();
+    else if (/[?&](compartilhado|envios)/.test(location.search)) show('envios');
+    else show('inicio');
+    return () => { removeEventListener('den-tab', follow); removeEventListener('den-reveal', reveal); offSend?.(); offMine(); phone.off(); home.off(); cloud.off(); };
   },
 };

@@ -1,11 +1,11 @@
 // Só mexe nos caches do próprio Den: os outros apps dividem este endereço.
 const PREFIX = 'azure-den-';
-const CACHE = `${PREFIX}1.32.0`;
+const CACHE = `${PREFIX}1.33.0`;
 // Núcleos dos consoles são grandes: entram no primeiro uso e sobrevivem às atualizações do Den.
 const CORES = `${PREFIX}nucleos-1`;
 const OLD_HUB = /^azure-hub-(v\d+|share-inbox)$/;
 const FILES = ['./', './index.html', './manifest.json', './css/den.css', './fonts/saira.woff2', './recuperar.html', './css/recuperar.css', './emu/run.html', './emu/run.js', './emu/run.css',
-  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'shell', 'snap', 'desk', 'home', 'widgets', 'size', 'files', 'viewer', 'screens-mine', 'zip', 'openwith', 'system', 'screens-system', 'watch', 'recover', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'screens-onedrive', 'onedrive', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'emu-pads', 'screens-emu', 'emu-shelf', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
+  ...['main', 'prefs', 'theme', 'scene', 'icons', 'db', 'data', 'catalog', 'github', 'screens', 'screens-apps', 'windows', 'day', 'day-example', 'actions', 'screens-day', 'palette', 'wolves', 'backup', 'screens-backup', 'lock', 'screens-rota', 'shell', 'snap', 'desk', 'home', 'widgets', 'size', 'files', 'viewer', 'screens-mine', 'zip', 'openwith', 'system', 'screens-system', 'watch', 'recover', 'config', 'account', 'appsync', 'screens-account', 'screens-files', 'screens-onedrive', 'onedrive', 'fsview', 'editor', 'device', 'screens-device', 'screens-home', 'direct', 'camera', 'alerts', 'browser', 'games', 'emu-core', 'emu-pads', 'screens-emu', 'emu-shelf', 'vendor/qrcode', 'vendor/jsnes', 'vendor/gbc'].map((n) => `./js/${n}.js`),
   './js/vendor/pdf.min.mjs', './js/vendor/pdf.worker.min.mjs',
   ...['icon-180', 'icon-192', 'icon-512', 'icon-maskable-512'].map((n) => `./icons/${n}.png`),
   ...['ponto', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'racing', 'warrior'].flatMap((n) => [`./icons/apps/${n}.webp`, `./shots/${n}.webp`]), './shots/gestacao.webp', './icons/apps/salao.webp'];
@@ -25,7 +25,7 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     const screen = e.notification.data || 'arquivos';
     const [open] = (await self.clients.matchAll({ type: 'window' })).filter((c) => c.url.startsWith(self.registration.scope));
-    if (open) { await open.focus(); open.postMessage({ open: screen }); } else await self.clients.openWindow(`./index.html#${screen}`);
+    if (open) { await open.focus(); open.postMessage({ open: screen }); } else await self.clients.openWindow(`./index.html${screen === 'arquivos' ? '?envios=1' : ''}#${screen}`);
   })());
 });
 self.addEventListener('message', (e) => { if (e.data === 'activate') self.skipWaiting(); });

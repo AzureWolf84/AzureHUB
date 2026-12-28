@@ -60,6 +60,14 @@ export async function add(parent, name, blob) {
   navigator.storage?.persist?.().catch(() => {});
   return node;
 }
+// Troca o conteúdo de um arquivo (editor de texto).
+export async function write(id, blob) {
+  const n = (await all()).find((x) => x.id === id);
+  if (!n || n.type !== 'file') throw new Error('Este arquivo não existe mais.');
+  if (blob.size > MAX) throw new Error(`"${n.name}" passa de 500 MB.`);
+  await save([{ node: { ...n, mime: blob.type, size: blob.size, at: Date.now() }, blob }]);
+}
+export async function favorite(id) { const n = (await all()).find((x) => x.id === id); if (n) await putNodes({ ...n, fav: !n.fav }); }
 export async function rename(id, name) {
   const list = await all(), n = list.find((x) => x.id === id), clean = cleanName(name);
   if (n && clean && clean !== n.name) await putNodes({ ...n, name: freeName(list, n.parent, clean, id) });
@@ -103,7 +111,7 @@ export async function copy(ids, parent) {
     const queue = [[top, parent]];
     while (queue.length) {
       const [from, into] = queue.shift(), node = { ...from, id: uid(), parent: into, at: Date.now(), trashed: 0 };
-      delete node.used;
+      delete node.used; delete node.fav;
       node.name = freeName(taken, into, from.name); taken.push(node);
       made.push({ node, blob: from.type === 'file' ? await blobOf(from.id) : null });
       if (from.type === 'folder') for (const child of childrenOf(list, from.id)) queue.push([child, node.id]);
