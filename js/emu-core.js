@@ -79,7 +79,7 @@ async function gameboy(game, rom, canvas, audio) {
 }
 
 // O núcleo escolhe o formato pela extensão; a primeira de cada lista vale quando a do arquivo não serve.
-const EXT = { gba: ['gba'], snes: ['sfc', 'smc', 'swc', 'fig'], md: ['md', 'gen', 'smd', 'bin'], ps1: ['bin', 'img', 'iso', 'pbp'] };
+const EXT = { gba: ['gba'], snes: ['sfc', 'smc', 'swc', 'fig'], md: ['md', 'gen', 'smd', 'bin'], ps1: ['bin', 'img', 'iso', 'pbp', 'chd'] };
 const same = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
 
 async function isolated(game, rom, box) {

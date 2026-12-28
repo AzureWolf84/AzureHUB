@@ -19,7 +19,7 @@ const prefs = {
 export const emuScreen = {
   title: 'Emulador', icon: ICONS.jogar, size: [620, 720],
   html: () => `<div class="emu"><div class="shelf">
-    <div class="row top"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp" multiple></label></div><ul class="roms"></ul>
+    <div class="row top"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp,.chd" multiple></label></div><ul class="roms"></ul>
     <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida.</p></details>
     <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>

@@ -27,6 +27,8 @@ export function kindOf(bytes, ext = '', size = bytes.length) {
   if (size >= 0x8000 && bytes[0x104] === 0xce && bytes[0x105] === 0xed && bytes[0x106] === 0x66) return (bytes[0x143] & 0x80) ? 'gbc' : 'gb';
   if (size > 0xc0 && bytes[0xb2] === 0x96 && bytes[4] === 0x24 && bytes[5] === 0xff && bytes[6] === 0xae) return 'gba';
   if (TEXT(bytes, 0, 4) === '\0PBP') return 'ps1';
+  // Disco compactado (CHD). O Den só roda CD compactado no PlayStation.
+  if (TEXT(bytes, 0, 8) === 'MComprHD') return 'ps1';
   // Setor de disco: 00, dez bytes FF e 00. (Muitos jogos de Mega Drive também começam com 00 FF.)
   const sector = bytes[0] === 0 && bytes[11] === 0 && bytes.subarray(1, 11).every((v) => v === 0xff);
   if ((sector && TEXT(bytes, 16 * 2352 + 24 + 8, 11) === 'PLAYSTATION') || TEXT(bytes, 0x8008, 11) === 'PLAYSTATION') return 'ps1';
