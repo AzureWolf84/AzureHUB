@@ -8,13 +8,14 @@ const { esc } = cat;
 
 export const iconOf = (i) => (i.icon ? `<img src="${esc(i.icon)}" width="54" height="54" alt="" loading="lazy">` : `<span class="tile" aria-hidden="true">${esc([...i.name][0]?.toUpperCase() || '?')}</span>`);
 export const day = (v) => { const m = String(v || '').match(/^(\d{4})-(\d\d)-(\d\d)$/), d = m ? new Date(+m[1], m[2] - 1, +m[3]) : new Date(v); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\./g, ''); };
-export const canEmbed = (i) => i.mode === 'app' && new URL(i.url).origin === location.origin;
+export const canEmbed = (i) => i.mode === 'app' && (cat.isHosted(i.url) || new URL(i.url).origin === location.origin);
 const isNew = (i) => i.detected && !i.seen;
 function status(i) {
   if (i.mode === 'note') return ['off', 'Só ficha, uso local'];
   if (i.locked) return ['off', 'Repositório privado'];
   const s = cat.cached(`status:${i.id}`);
   if (s) return s.ok ? ['ok', 'No ar'] : ['bad', s.code ? `Com falha (erro ${s.code})` : 'Sem resposta'];
+  if (i.mode === 'app' && cat.isHosted(i.url)) return ['off', 'Abre dentro do Den'];
   return ['off', i.mode === 'link' ? `Abre em ${i.source === 'Outro' || !i.source ? 'outro endereço' : i.source}` : 'Ainda não conferido'];
 }
 const statusTag = (i) => { const [k, t] = status(i); return `<span class="state ${k}">${t}</span>`; };
@@ -190,12 +191,12 @@ export function openAway(slug) {
 
 export const appScreen = (slug) => {
   const i = cat.bySlugOf(slug); if (!i || i.mode !== 'app') return null;
-  const out = goesAway(slug), embed = canEmbed(i) && !out;
+  const out = goesAway(slug), embed = canEmbed(i) && !out, hosted = cat.isHosted(i.url);
   const menu = `<div class="menu" role="menu" hidden><a role="menuitem" href="${esc(i.url)}" target="_blank" rel="noopener">Abrir em nova aba</a>${awayItems(i.url)}${android ? `<button type="button" role="menuitemcheckbox" aria-checked="${out}" data-always>${out ? 'Parar de abrir sempre no Firefox' : 'Sempre abrir no Firefox'}</button>` : ''}<button type="button" role="menuitem" data-copy>Copiar endereço</button>${embed ? '<button type="button" role="menuitem" data-reload>Recarregar o app</button>' : ''}<button type="button" role="menuitem" data-open-ficha="${esc(slug)}">Ver ficha</button><p>Cada navegador guarda dados próprios. Aberto em outro, o app aparece sem os seus registros.</p></div>`;
   return {
     app: true, title: i.name, short: i.short, icon: iconOf(i), size: i.wide ? [1040, 680] : [480, 680],
     tools: `<button type="button" data-more aria-label="Mais opções" title="Mais opções" aria-haspopup="menu" aria-expanded="false">${ICONS.more}</button>${embed ? `<button type="button" data-full aria-label="Tela cheia" title="Tela cheia">${ICONS.full}</button>` : ''}`,
-    html: () => `${menu}${embed ? `<div class="frame"><div class="loading">${iconOf(i)}<span>Abrindo ${esc(i.name)}</span></div></div>` : `<div class="away">${i.image ? `<img src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div><h3>${esc(i.name)}</h3><p>${out ? 'Você escolheu abrir este app no Firefox. Os registros dele ficam guardados lá.' : 'Nesta prévia, o app abre em outra aba. No endereço publicado do Azure Den, ele abre aqui dentro, com os seus dados.'}</p><a class="btn" href="${esc(out ? firefoxLink(i.url) : i.url)}" ${out ? 'data-firefox' : 'target="_blank" rel="noopener"'}>${out ? 'Abrir no Firefox' : 'Abrir em nova aba'}</a></div></div>`}`,
+    html: () => `${menu}${embed ? `<div class="frame"><div class="loading">${iconOf(i)}<span>Abrindo ${esc(i.name)}</span></div></div>${hosted ? `<p class="outbar"><span>Sem seus dados, sem login ou em branco?</span><a href="${esc(i.url)}" target="_blank" rel="noopener" data-out>Abrir fora</a></p>` : ''}` : `<div class="away">${i.image ? `<img src="${esc(i.image)}" alt="Tela de ${esc(i.name)}">` : ''}<div><h3>${esc(i.name)}</h3><p>${out ? 'Você escolheu abrir este app no Firefox. Os registros dele ficam guardados lá.' : 'Nesta prévia, o app abre em outra aba. No endereço publicado do Azure Den, ele abre aqui dentro, com os seus dados.'}</p><a class="btn" href="${esc(out ? firefoxLink(i.url) : i.url)}" ${out ? 'data-firefox' : 'target="_blank" rel="noopener"'}>${out ? 'Abrir no Firefox' : 'Abrir em nova aba'}</a></div></div>`}`,
     wire(el, ctx) {
       const more = el.querySelector('[data-more]'), m = el.querySelector('.menu'), box = el.querySelector('.frame');
       const toggle = (on) => { m.hidden = !on; more.setAttribute('aria-expanded', String(on)); if (on) m.querySelector('a').focus(); };
@@ -216,6 +217,12 @@ export const appScreen = (slug) => {
         if ('copy' in b.dataset) { try { await navigator.clipboard.writeText(i.url); ctx.toast('Endereço copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } }
         if ('reload' in b.dataset && !box.querySelector('.lockveil')) mount();
       });
+      // Abrir fora também passa pela biometria.
+      el.querySelector('[data-out]')?.addEventListener('click', async (e) => {
+        if (!(i.guarded && lock.enabled())) return;
+        const link = e.currentTarget; e.preventDefault();
+        if (await lock.verify()) follow(link);
+      });
       el.querySelector('[data-firefox]')?.addEventListener('click', async (e) => {
         if (!(i.guarded && lock.enabled())) return;
         const link = e.currentTarget; e.preventDefault();
@@ -223,7 +230,10 @@ export const appScreen = (slug) => {
       });
       function mount() {
         box.querySelector('iframe')?.remove(); const f = document.createElement('iframe'); f.title = i.name;
-        f.allow = 'camera; microphone; geolocation; fullscreen; clipboard-read; clipboard-write; web-share; autoplay; gamepad; accelerometer; gyroscope; screen-wake-lock';
+        // Site de fora não herda câmera, microfone, localização nem leitura da área de transferência do Den.
+        f.allow = hosted ? 'fullscreen; clipboard-write; web-share; autoplay; gamepad; screen-wake-lock' : 'camera; microphone; geolocation; fullscreen; clipboard-read; clipboard-write; web-share; autoplay; gamepad; accelerometer; gyroscope; screen-wake-lock';
+        // Site de fora não pode trocar a página do Den por outra.
+        if (hosted) f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads');
         box.classList.remove('ready'); f.addEventListener('load', () => box.classList.add('ready')); f.src = withQuery(i.url, queries.get(slug)); queries.delete(slug); box.append(f);
       }
       const unguard = box && i.guarded ? lock.guard(box, i.name, mount) : (box && mount(), () => {});

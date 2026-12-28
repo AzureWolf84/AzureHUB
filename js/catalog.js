@@ -15,6 +15,8 @@ export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const plain = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 export const slugify = (s) => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'projeto';
 export function safeUrl(v) { try { const u = new URL(String(v).trim()); return u.protocol === 'https:' && !u.username && !u.password ? u.href : ''; } catch { return ''; } }
+// Sites publicados pelo Lovable abrem dentro do Den, como os apps daqui. O endereço de prévia pede login do editor e fica de fora.
+export function isHosted(u) { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith('.lovable.app') && !x.hostname.startsWith('id-preview--'); } catch { return false; } }
 const IMG = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 const text = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 
@@ -54,7 +56,7 @@ export function merge(base, detected, mine, live, priv = []) {
     while (used.has(s)) s = `${root}-${n++}`;
     used.add(s); it.slug = s; it.short = it.short || it.name; it.category = it.category || 'Pessoal';
     if (it.repo) it.url = `${SITE}/${it.repo}/`;
-    it.mode = !it.url ? 'note' : it.repo ? 'app' : 'link';
+    it.mode = !it.url ? 'note' : it.repo || isHosted(it.url) ? 'app' : 'link';
     it.mine = it.id.startsWith('meu:');
     out.push(it);
   };
