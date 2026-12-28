@@ -2,6 +2,10 @@ const icon = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}<
 export const ICONS = {
   inicio: icon('<path d="M3 20V11C3 6 7 3 12 3s9 3 9 8v9h-5v-6c0-2.5-1.5-4-4-4s-4 1.5-4 4v6z"/>'),
   sino: icon('<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>'),
+  agenda: icon('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4m8-4v4M8 14h3"/>'),
+  calculadora: icon('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.500 12h.01M12 12h.01M15.500 12h.01M8.500 16.500h.01M12 16.500h.01M15.500 16.500h.01"/>'),
+  player: icon('<circle cx="12" cy="12" r="8.500"/><path d="m10 8.500 5.500 3.500-5.500 3.500z"/>'),
+  camera: icon('<path d="M4 8h3.500L9 5.500h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/>'),
   apps: icon('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>'),
   arquivos: icon('<path d="M4 20V4h6l2 3h8v13z"/><path d="M12 17v-6m-3 3 3-3 3 3"/>'),
   aparelhos: icon('<rect x="3" y="5" width="12" height="14" rx="2"/><rect x="14" y="9" width="7" height="12" rx="2" fill="var(--bar)"/><path d="M7 16h3"/>'),

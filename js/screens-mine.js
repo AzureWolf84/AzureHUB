@@ -4,6 +4,8 @@ import { view, download, kindOf } from './viewer.js';
 import { size, MARK, icon, sort, wireView, prefs, thumbs, details, dimensions, clipboard } from './fsview.js';
 import { edit, editable, textOf } from './editor.js';
 import * as device from './device.js';
+import * as player from './player.js';
+import { fromFiles } from './screens-player.js';
 import { esc } from './catalog.js';
 import { ICONS } from './icons.js';
 import { openWith } from './openwith.js';
@@ -168,6 +170,11 @@ export function mine(root, ctx) {
       else if (m === 'open') {
         if (trash) return;
         if (n.type === 'folder') { at = id; term = $('[data-find]').value = ''; acting = ''; recents = favs = false; }
+        // Música e vídeo vão para o player, com os demais da mesma pasta na fila.
+        else if (player.isMedia(n.name, n.mime)) {
+          const same = fs.childrenOf(list, n.parent).filter((x) => x.type === 'file' && player.isMedia(x.name, x.mime));
+          player.play(fromFiles(same), same.findIndex((x) => x.id === id)); await fs.touch(id); ctx.open('player'); return;
+        }
         else { const blob = await fs.blobOf(id); if (blob) { await fs.touch(id); view(n.name, blob); list = await fs.all(); draw(); } return; }
       } else if (m === 'get') { const blob = await fs.blobOf(id); if (blob) download(n.name, blob); return; }
       else if (m === 'saveName') { await fs.rename(id, root.querySelector('[data-name]').value); acting = mode = ''; }

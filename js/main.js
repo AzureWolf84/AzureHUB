@@ -5,6 +5,11 @@ import { drawScene } from './scene.js';
 import { wolfSvg } from './wolves.js';
 import { SCREENS } from './screens.js';
 import { askTab } from './screens-files.js';
+import { agendaScreen } from './screens-agenda.js';
+import { calcScreen } from './screens-calc.js';
+import { playerScreen } from './screens-player.js';
+import { cameraScreen } from './screens-camera.js';
+import * as agenda from './agenda.js';
 import { ICONS } from './icons.js';
 import * as cat from './catalog.js';
 import * as gh from './github.js';
@@ -91,6 +96,8 @@ function paintMap() {
   const f = document.createElement('iframe'); f.title = 'Mapa'; f.src = new URL('mapa.html', i.url).href; f.allow = 'geolocation; fullscreen'; el.append(f);
 }
 
+// Acessórios: abrem pelas ações do início e pelo Procurar, sem ocupar o menu inferior.
+const TOOLS = { agenda: agendaScreen, calculadora: calcScreen, player: playerScreen, camera: cameraScreen };
 /* Navegação. No celular cada tela entra no histórico, para o botão Voltar funcionar. */
 function define(id) {
   if (SCREENS[id]) return SCREENS[id];
@@ -98,6 +105,7 @@ function define(id) {
   if (id === 'resumo') return dayScreen;
   if (id === 'rota') return routeScreen;
   if (id === 'emulador') return emuScreen;
+  if (TOOLS[id]) return TOOLS[id];
   const m = id.match(/^(app|ficha|editar)-(.+)$/); if (!m) return null;
   return { app: appScreen, ficha: fichaScreen, editar: formScreen }[m[1]](m[2]);
 }
@@ -241,6 +249,8 @@ await acc.start(ringNow, () => { alerts.notify('den-envio', 'Chegou um envio de 
   alerts.notify('den-aparelho', 'Um aparelho novo entrou na sua conta', 'aparelhos').catch(() => {});
   toast(`Aparelho novo na conta: ${name}`, 'Ver', () => openScreen('aparelhos'), 'aparelhos');
 });
+// O aviso do sistema não leva o título: a tela bloqueada não revela o compromisso.
+agenda.watch((t) => { alerts.notify('den-agenda', 'Você tem um compromisso na agenda', 'agenda').catch(() => {}); toast(`${t.dueTime} ${t.title}`, 'Ver', () => openScreen('agenda'), 'agenda'); });
 navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.open) { if (e.data.open === 'arquivos') askTab('envios'); openScreen(e.data.open); } });
 // Voltou do login da Microsoft.
 const cloud = await completeLogin();
