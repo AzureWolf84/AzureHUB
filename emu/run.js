@@ -42,6 +42,12 @@ window.emu = {
     Object.assign(this, {
       press: (key, on) => input(0, BUTTON[key], on ? 1 : 0),
       frames: () => M._get_current_frame_count(),
+      // Foto da tela para a capa: copiada logo depois do desenho do núcleo, no mesmo quadro.
+      shot: () => new Promise((ok) => setTimeout(() => requestAnimationFrame(() => {
+        const from = document.getElementById('canvas'), to = document.createElement('canvas');
+        to.width = 480; to.height = Math.max(1, Math.round(480 * from.height / from.width));
+        to.getContext('2d').drawImage(from, 0, 0, to.width, to.height); ok(to);
+      }), 0)),
       pause(on) {
         if (on === paused) return;
         paused = on; M[on ? 'pauseMainLoop' : 'resumeMainLoop']();

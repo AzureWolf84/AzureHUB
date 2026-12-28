@@ -102,6 +102,7 @@ async function isolated(game, rom, box) {
       pause: (on) => emu.pause(on),
       sound: (on) => emu.sound(on),
       frames: () => emu.frames(),
+      shot: () => emu.shot(),
       state: () => new Uint8Array(emu.state()),
       restore: (s) => emu.restore(s),
       flush,
@@ -115,5 +116,6 @@ export async function load(game, canvas, audio, box) {
   if (!rom) throw new Error('O arquivo deste jogo não está mais no aparelho. Adicione de novo.');
   if (rom instanceof Blob) rom = new Uint8Array(await rom.arrayBuffer());
   if (game.kind in games.CORE) return isolated(game, rom, box);
-  return game.kind === 'nes' ? nes(game, rom, canvas, audio) : gameboy(game, rom, canvas, audio);
+  const core = await (game.kind === 'nes' ? nes(game, rom, canvas, audio) : gameboy(game, rom, canvas, audio));
+  return { ...core, shot: async () => canvas };
 }

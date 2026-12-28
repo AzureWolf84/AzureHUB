@@ -3,7 +3,7 @@ import * as games from './games.js';
 import { load } from './emu-core.js';
 import { SYSTEM, BUZZ, padsHtml, touchPads } from './emu-pads.js';
 import { ICONS } from './icons.js';
-import { esc } from './catalog.js';
+import { paintShelf, options, saveCover } from './emu-shelf.js';
 
 const KEYBOARD = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', KeyX: 'a', KeyZ: 'b', KeyS: 'x', KeyA: 'y', KeyQ: 'l', KeyW: 'r', KeyE: 'l2', KeyR: 'r2', Enter: 'start', ShiftLeft: 'select', ShiftRight: 'select' };
 // Controle físico (disposição padrão do navegador): 0 baixo, 1 direita, 2 esquerda, 3 cima, 4-7 ombros.
@@ -15,29 +15,31 @@ const prefs = {
   get: (k, fallback) => { try { return localStorage.getItem(`azure-den-emu-${k}`) || fallback; } catch { return fallback; } },
   set: (k, v) => { try { localStorage.setItem(`azure-den-emu-${k}`, v); } catch { /* vale só nesta vez */ } },
 };
-const bytes = (n) => n < 1048576 ? `${Math.ceil(n / 1024)} KB` : `${Math.round(n / 1048576)} MB`;
 
 export const emuScreen = {
   title: 'Emulador', icon: ICONS.jogar, size: [620, 720],
-  html: () => `<div class="emu"><div class="shelf"><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet.</p>
-    <div class="row"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp" multiple></label></div><ul class="roms"></ul>
+  html: () => `<div class="emu"><div class="shelf">
+    <div class="row top"><label class="btn file">Adicionar jogos<input type="file" data-roms accept=".nes,.gb,.gbc,.gba,.sfc,.smc,.md,.gen,.smd,.bin,.img,.iso,.pbp" multiple></label></div><ul class="roms"></ul>
+    <details class="bios"><summary>Como funciona</summary><p>NES, Game Boy, Game Boy Color, Game Boy Advance, Super Nintendo, Mega Drive e PlayStation. Os arquivos ficam só neste aparelho: não entram no backup nem na sincronização. O progresso salvo pelo próprio jogo é guardado sozinho; salvar em qualquer ponto não existe em Game Boy e Game Boy Color. Na primeira vez de cada console novo é preciso internet. A capa é uma foto da sua própria partida.</p></details>
     <details class="bios"><summary>BIOS do PlayStation (opcional)</summary><p>O PlayStation roda sem BIOS, mas alguns jogos falham. Se você extraiu a BIOS do seu próprio console, adicione o arquivo de 512 KB.</p><div class="row"><label class="btn alt file">Adicionar BIOS<input type="file" data-bios accept=".bin"></label><button type="button" class="btn alt" data-do="nobios" hidden>Remover BIOS</button></div></details></div>
     <div class="play" hidden><div class="screen"><canvas aria-label="Tela do jogo"></canvas></div>
-    <div class="pads"></div>
-    <div class="row tools2"><button type="button" class="btn small" data-do="full">Tela cheia</button><button type="button" class="btn alt small" data-do="save">Salvar ponto</button><button type="button" class="btn alt small" data-do="load">Voltar ao ponto</button><button type="button" class="btn alt small" data-do="sound" aria-pressed="true">Som ligado</button><button type="button" class="btn alt small" data-do="buzz"></button><button type="button" class="btn alt small" data-do="pads" hidden></button><button type="button" class="btn alt small" data-do="exit">Sair do jogo</button></div></div>
+    <div class="pads"></div><button type="button" class="menubtn" data-do="menu" aria-expanded="false">Menu</button>
+    <div class="row tools2"><button type="button" class="btn small" data-do="resume">Continuar jogando</button><button type="button" class="btn alt small" data-do="full">Tela cheia</button><button type="button" class="btn alt small" data-do="save">Salvar ponto</button><button type="button" class="btn alt small" data-do="load">Voltar ao ponto</button><button type="button" class="btn alt small" data-do="sound" aria-pressed="true">Som ligado</button><button type="button" class="btn alt small" data-do="buzz"></button><button type="button" class="btn alt small" data-do="pads" hidden></button><button type="button" class="btn alt small" data-do="exit">Sair do jogo</button></div></div>
     <p role="status" data-msg></p></div>`,
   wire(el) {
     const $ = (s) => el.querySelector(s), shelf = $('.shelf'), play = $('.play'), canvas = $('canvas'), screen = $('.screen'), pads = $('.pads'), msg = $('[data-msg]'), list = $('.roms');
-    let run = null, game = null, audio = null, raf = 0, last = 0, acc = 0, gone = false, starting = false, session = 0, flushAt = 0, armed = '', muted = false, pad = false, stuck = 0, seen = -1;
+    let run = null, game = null, audio = null, raf = 0, last = 0, acc = 0, gone = false, starting = false, menu = false, coverAt = 0, session = 0, flushAt = 0, muted = false, pad = false, stuck = 0, seen = -1;
     let buzzLevel = Math.max(0, BUZZ.findIndex((b) => b[0] === prefs.get('buzz', 'low'))), always = prefs.get('pads', 'auto') === 'always';
     const held = new Map(), padDown = new Set();
     const say = (text) => { msg.textContent = text; };
 
     async function paint() {
-      const all = await games.list();
       $('[data-do=nobios]').hidden = !(await games.bios());
-      list.innerHTML = all.length ? all.map((g) => `<li data-id="${esc(g.id)}"><div><b>${esc(g.name)}</b><small>${SYSTEM[g.kind]?.label || g.kind}, ${bytes(g.size)}</small></div><button type="button" class="btn" data-do="play">Jogar</button><button type="button" class="btn alt" data-do="remove">${armed === g.id ? 'Confirmar' : 'Remover'}</button></li>`).join('')
-        : '<li class="none">Nenhum jogo ainda. Toque em Adicionar jogos e escolha os arquivos no aparelho.</li>';
+      await paintShelf(list);
+    }
+    function showMenu(on) {
+      menu = on; play.classList.toggle('paused', on); $('[data-do=menu]').setAttribute('aria-expanded', String(on));
+      if (on) { releaseAll(); saveCover(game, run).catch(() => {}); }
     }
     const visible = () => !document.hidden && el.offsetParent !== null;
     function press(name, source, on) {
@@ -75,7 +77,7 @@ export const emuScreen = {
     function loop(t) {
       if (!run) return;
       raf = requestAnimationFrame(loop);
-      if (!visible()) { last = 0; releaseAll(); if (run.pause) run.pause(true); else if (audio?.state === 'running') audio.suspend(); return; }
+      if (!visible() || menu) { last = 0; releaseAll(); if (run.pause) run.pause(true); else if (audio?.state === 'running') audio.suspend(); return; }
       if (run.pause) run.pause(false); else if (audio?.state === 'suspended' && !muted) audio.resume();
       gamepad();
       if (run.frame) {
@@ -85,10 +87,14 @@ export const emuScreen = {
         // O núcleo isolado anda sozinho: se não avançar nenhum quadro em 8 segundos, avisa.
         const n = run.frames(); if (n === seen) say('O jogo parou de responder. Este arquivo pode não ser compatível.'); seen = n; stuck = t + 8000;
       }
+      if (t > coverAt) { coverAt = t + 45000; saveCover(game, run).catch(() => {}); }
       if (t > flushAt) { flushAt = t + 2000; run.flush().catch(() => say('Sem espaço para gravar o progresso.')); }
     }
     async function quit() {
       session++; cancelAnimationFrame(raf); releaseAll();
+      // A foto precisa do núcleo andando; com o menu aberto ela já foi tirada.
+      if (run && !menu) await Promise.race([saveCover(game, run).catch(() => {}), new Promise((ok) => setTimeout(ok, 800))]);
+      showMenu(false);
       if (document.fullscreenElement === play) document.exitFullscreen().catch(() => {});
       const r = run; run = null; game = null; play.hidden = true; shelf.hidden = false;
       try { await r?.stop(); } catch { say('O progresso do jogo não foi gravado.'); }
@@ -96,6 +102,9 @@ export const emuScreen = {
     }
     async function start(id) {
       if (starting) return; starting = true; say('Abrindo…');
+      showMenu(false);
+      // No toque, o jogo já abre ocupando a tela. Tem de ser pedido aqui, ainda dentro do toque.
+      if (matchMedia('(pointer: coarse)').matches && document.fullscreenEnabled) { shelf.hidden = true; play.hidden = false; play.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
       try {
         game = (await games.list()).find((g) => g.id === id);
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -112,8 +121,8 @@ export const emuScreen = {
         run = r; for (const b of el.querySelectorAll('[data-do=save], [data-do=load]')) b.hidden = !r.state; shelf.hidden = true; play.hidden = false; say(''); last = acc = 0;
         if (muted) r.sound?.(false);
         pad = connected(); showPads(); seen = -1; stuck = performance.now() + 8000;
-        games.played(id); raf = requestAnimationFrame(loop);
-      } catch (e) { play.hidden = true; shelf.hidden = false; say(e.message || 'Não consegui abrir este jogo.'); }
+        games.played(id); coverAt = performance.now() + 15000; raf = requestAnimationFrame(loop);
+      } catch (e) { if (document.fullscreenElement === play) document.exitFullscreen().catch(() => {}); play.hidden = true; shelf.hidden = false; say(e.message || 'Não consegui abrir este jogo.'); }
       finally { starting = false; }
     }
 
@@ -135,10 +144,9 @@ export const emuScreen = {
       const b = e.target.closest('button[data-do]'); if (!b) return;
       const what = b.dataset.do, id = b.closest('li')?.dataset.id;
       if (what === 'play') return start(id);
-      if (what === 'remove') {
-        if (armed !== id) { armed = id; say('Toque em Confirmar para apagar o jogo e o progresso dele deste aparelho.'); return paint(); }
-        armed = ''; await games.remove(id); say('Jogo removido.'); return paint();
-      }
+      if (what === 'options') return options(id, paint, say);
+      if (what === 'menu') return showMenu(!menu);
+      if (what === 'resume') return showMenu(false);
       if (what === 'exit') { await quit(); return paint(); }
       if (what === 'full') {
         try { await (document.fullscreenElement ? document.exitFullscreen() : play.requestFullscreen()); } catch { say('Este navegador não permitiu a tela cheia.'); }

@@ -71,4 +71,15 @@ export async function played(id) {
   const g = await run('games', 'readonly', (t) => t.objectStore('games').get(id));
   if (g) await run('games', 'readwrite', (t) => { t.objectStore('games').put({ ...g, played: Date.now() }); });
 }
+export async function update(id, patch) {
+  const g = await run('games', 'readonly', (t) => t.objectStore('games').get(id));
+  if (g) await run('games', 'readwrite', (t) => { t.objectStore('games').put({ ...g, ...patch }); });
+}
+// Nome de arquivo vira título: sem as marcas entre parênteses e colchetes.
+export function titleOf(game) {
+  if (game.title) return [game.title, ''];
+  const clean = game.name.replace(/\s*(\([^)]*\)|\[[^\]]*\])/g, '').replace(/_+/g, ' ').replace(/\s+/g, ' ').trim() || game.name;
+  const [head, ...rest] = clean.split(' - ');
+  return [head, rest.join(' - ')];
+}
 export const remove = (id) => run(['games', 'data'], 'readwrite', (t) => { t.objectStore('games').delete(id); t.objectStore('data').delete(IDBKeyRange.bound(`${id}:`, `${id}:\uffff`)); });
