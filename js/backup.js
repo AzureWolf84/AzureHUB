@@ -139,6 +139,14 @@ export async function unseal(file, password) {
   return { at: meta.at, apps: await decode(meta.apps, bins) };
 }
 
+// O app já tem alguma coisa neste aparelho?
+export async function has(id) {
+  const app = byId.get(id); if (!app) return false;
+  if (lsKeys(app).length) return true;
+  for (const name of app.dbs) if (await exists(name)) return true;
+  return false;
+}
+
 /* Restauração */
 export async function blockers(apps) {
   const out = [];
@@ -156,7 +164,7 @@ export async function blockers(apps) {
   }
   return out;
 }
-async function writeDb(app, d) {
+async function writeDb(app, d, add) {
   const db = await openDb(d.name, (await exists(d.name)) ? undefined : d.version, (fresh) => {
     for (const s of d.stores) { const os = fresh.createObjectStore(s.name, { keyPath: s.keyPath ?? undefined, autoIncrement: s.auto }); for (const i of s.indexes) os.createIndex(i.name, i.keyPath, { unique: i.unique, multiEntry: i.multi }); }
   });
@@ -167,6 +175,7 @@ async function writeDb(app, d) {
     for (const s of stores) {
       const os = tx.objectStore(s.name), skip = app.skipRows?.[s.name];
       const fill = () => s.values.forEach((v, i) => { if (!skip?.(v)) os.put(v, os.keyPath === null ? s.keys[i] : undefined); });
+      if (add) { fill(); continue; }
       if (!skip) { os.clear(); fill(); continue; }
       // Mantém as linhas protegidas (chaves de pareamento e sessão) do aparelho atual.
       const k = os.getAllKeys(), all = os.getAll();
@@ -175,15 +184,16 @@ async function writeDb(app, d) {
     await end;
   } finally { db.close(); }
 }
-async function write(a) {
+async function write(a, add) {
   const app = byId.get(a.id);
-  for (const d of a.dbs) await writeDb(app, d);
-  for (const k of lsKeys(app)) if (!(k in a.ls)) localStorage.removeItem(k);
+  for (const d of a.dbs) await writeDb(app, d, add);
+  if (!add) for (const k of lsKeys(app)) if (!(k in a.ls)) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(a.ls)) if (app.ls(k) && !SECRET.test(k)) localStorage.setItem(k, v);
 }
 // "before" é o retrato atual dos mesmos apps: se algo falhar no meio, tudo volta a como estava.
-export async function restore(apps, before) {
-  try { for (const a of apps) await write(a); }
+// "add": apps em que o que chega se soma ao que já existe, sem apagar.
+export async function restore(apps, before, add = []) {
+  try { for (const a of apps) await write(a, add.includes(a.id)); }
   catch (e) {
     for (const b of before) await write(b).catch(() => {});
     throw new Error(`A restauração falhou e os dados anteriores foram repostos. ${e.message || ''}`.trim());

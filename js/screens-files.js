@@ -1,6 +1,7 @@
 // Tela Arquivos: textos, links e arquivos entre os aparelhos da conta. Tudo sai cifrado.
 import * as acc from './account.js';
 import * as direct from './direct.js';
+import { isPack } from './transfer.js';
 import * as camera from './camera.js';
 import * as alerts from './alerts.js';
 import { esc } from './catalog.js';
@@ -29,6 +30,7 @@ async function takeShared() {
   return out.text || out.files.length ? out : null;
 }
 
+const shown = (name) => (isPack(name) ? 'Transferência do Den (aplique em Aparelhos)' : name);
 const transfers = {
   wire(el, ctx) {
     const root = el.querySelector('[data-files]');
@@ -56,7 +58,7 @@ const transfers = {
     const problem = (t) => { const p = $('[data-problem]'); p.textContent = t; p.hidden = !t; };
 
     function draw() {
-      const html = items.map((d) => `<li class="device">${thumb(d)}<div><b>${esc(d.kind === 'arquivo' ? d.name : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
+      const html = items.map((d) => `<li class="device">${thumb(d)}<div><b>${esc(d.kind === 'arquivo' ? shown(d.name) : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
         <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button><button type="button" class="btn alt small" data-do="keep" data-id="${d.id}">Guardar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
       if (html !== last) { last = html; $('[data-list]').innerHTML = html; }
     }
@@ -103,12 +105,12 @@ const transfers = {
         const pct = Math.floor((j.done / j.size) * 100);
         const facts = [`${j.out ? 'Para' : 'De'} ${esc(j.peer)}`, size(j.size), `${j.state} ${pct}%`, j.route, j.speed && j.state === 'enviando' ? `${size(j.speed)}/s` : '', j.resumed ? 'retomado' : '', j.note].filter(Boolean).join('. ');
         const acts = !j.out ? '' : j.state === 'enviando' || j.state === 'pausado' ? button('j-pause', j.id, j.state === 'pausado' ? 'Continuar' : 'Pausar') : j.state === 'erro' ? button('j-retry', j.id, 'Tentar de novo') : '';
-        rows.push(`<li class="device"><div><b>${esc(j.name)}</b><small>${facts}</small><progress max="100" value="${pct}"></progress></div><div class="row">${acts}${j.out ? button('j-cancel', j.id, j.state === 'concluído' ? 'Fechar' : 'Cancelar') : ''}</div></li>`);
+        rows.push(`<li class="device"><div><b>${esc(shown(j.name))}</b><small>${facts}</small><progress max="100" value="${pct}"></progress></div><div class="row">${acts}${j.out ? button('j-cancel', j.id, j.state === 'concluído' ? 'Fechar' : 'Cancelar') : ''}</div></li>`);
       }
       for (const k of kept) {
         const live = direct.jobs.get(k.id);
         if (live && live.state === 'recebendo') continue;
-        rows.push(`<li class="device"><div><b>${esc(k.name)}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
+        rows.push(`<li class="device"><div><b>${esc(shown(k.name))}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
           <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${k.whole ? button('j-keep', k.id, 'Guardar') : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
       }
       const html = rows.join('');

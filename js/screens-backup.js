@@ -74,7 +74,7 @@ export const backupScreen = {
       const go = e.target.closest('#bk-go'); if (!go || !data) return;
       const apps = data.apps.filter((a) => picked(found).includes(a.id));
       if (!apps.length) { msg.textContent = 'Marque pelo menos um app.'; return; }
-      if (document.querySelector('iframe')) { msg.textContent = 'Feche as janelas dos apps abertos no Den antes de restaurar.'; return; }
+      if (document.querySelector('iframe:not(#homemap iframe)')) { msg.textContent = 'Feche as janelas dos apps abertos no Den antes de restaurar.'; return; }
       const why = await bk.blockers(apps); if (why.length) { msg.textContent = why.join(' '); return; }
       if (!go.dataset.sure) { go.dataset.sure = '1'; go.textContent = 'Confirmar: substituir os dados'; msg.textContent = 'Feche também os apps abertos em outras abas. Toque de novo para confirmar.'; return; }
       if (!(await allowed(apps.map((a) => a.id)))) { msg.textContent = 'Biometria não confirmada.'; return; }

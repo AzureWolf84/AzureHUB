@@ -3,6 +3,9 @@ import { SYNC_APPS } from './appsync.js';
 import qrcode from './vendor/qrcode.js';
 import * as acc from './account.js';
 import * as days from './day.js';
+import * as transfer from './transfer.js';
+import * as direct from './direct.js';
+import * as lock from './lock.js';
 import { esc, bySlugOf } from './catalog.js';
 import { get, set } from './prefs.js';
 
@@ -25,6 +28,24 @@ export function accountScreen(kind) {
       const box = el.querySelector('[data-acc]');
       let alive = true, inv = null, req = null, list = null, log = null, check = '', timer = 0, confirm = '';
       const fail = (e) => { ctx.toast(acc.why(e)); draw(); };
+      let target = '', moving = '', report = '', packs = [], undo = null, sure = '';
+      const mb = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1).replace('.', ',')} MB`);
+      const trusted = async () => !lock.enabled() || lock.verify();
+      function transferPanel(me) {
+        const others = (list || []).filter((d) => d.deviceId !== me.deviceId && d.role !== 'restrito');
+        if (!others.some((d) => d.deviceId === target)) target = others[0]?.deviceId || '';
+        const job = [...direct.jobs.values()].find((j) => j.out && transfer.isPack(j.name));
+        const arrived = packs.map((p) => `<li class="device"><div><b>Chegou de ${esc(p.from)}</b><small>${mb(p.size)}, ${new Date(p.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></div><div class="row"><button type="button" class="btn small" data-do="t-apply" data-id="${esc(p.key)}">${sure === p.key ? 'Confirmar' : 'Aplicar neste aparelho'}</button></div></li>`).join('');
+        return `<section><h3>Transferir tudo</h3><p>Leva os dados dos seus apps deste aparelho para outro. No destino, abra Aparelhos e toque em Aplicar. Até 25 MB, o pacote passa cifrado pelo servidor; acima disso, vai direto, com Aparelhos aberto nos dois.</p>
+          ${others.length ? `<label class="field">Para<select data-target>${others.map((d) => `<option value="${esc(d.deviceId)}" ${d.deviceId === target ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label><div class="row"><button type="button" class="btn" data-do="t-send" ${moving ? 'disabled' : ''}>Transferir tudo</button></div>` : '<p class="hint">Conecte o outro aparelho à conta para transferir.</p>'}
+          ${moving ? `<p role="status">${esc(moving)}...</p>` : ''}${job ? `<p class="hint">Envio direto: ${esc(job.state)} ${Math.floor(job.done / job.size * 100)}%. ${esc(job.note)}</p>` : ''}${report ? `<p class="note" role="status">${esc(report)}</p>` : ''}
+          ${arrived ? `<p>Aplicar troca os dados do Prosperity e do Três Dobras pelos que chegaram. Meus arquivos e Scanner se somam. Feche antes as janelas dos apps.</p><ul class="devices">${arrived}</ul>` : ''}
+          ${undo ? `<div class="row"><button type="button" class="btn alt" data-do="t-undo">${sure === 'undo' ? 'Confirmar: voltar como estava' : 'Desfazer última transferência'}</button></div>` : ''}</section>`;
+      }
+      async function looks() {
+        if (acc.info()?.role !== 'dono') return;
+        try { packs = await transfer.incoming(); undo = await transfer.undoInfo(); } catch { /* mostra o que já tem */ }
+      }
 
       function outside() {
         if (check) return `<section><h3>Confirme no outro aparelho</h3><p>O número precisa ser igual nos dois.</p><p class="code">${check}</p><button type="button" class="btn alt" data-do="cancel">Cancelar</button></section>`;
@@ -49,7 +70,7 @@ export function accountScreen(kind) {
           <div class="row">${owner && d.deviceId !== me.deviceId ? `<button type="button" class="btn alt small" data-do="ring" data-id="${esc(d.deviceId)}">Tocar</button>` : ''}<button type="button" class="btn alt small" data-do="remove" data-id="${esc(d.deviceId)}">${confirm === d.deviceId ? 'Tocar de novo para confirmar' : d.deviceId === me.deviceId ? 'Sair da conta' : 'Remover'}</button></div></li>`).join('');
         const dayRows = days.granted().map((id) => { const i = bySlugOf(id); return i ? `<li><label class="check"><input type="checkbox" data-daysync="${id}" ${me.daySync.includes(id) ? 'checked' : ''}><span>${esc(i.name)}</span></label></li>` : ''; }).join('');
         return `<section><h3>Aparelhos da conta</h3>${me.problem ? `<p class="note">${esc(me.problem)}</p>` : ''}<ul class="devices">${rows || '<li>Lendo</li>'}</ul>${owner ? invitePanel() : '<p class="hint">Aparelho restrito: abre os apps e não recebe dados da conta.</p>'}</section>
-          ${owner ? `<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><h4>Dados de dentro dos apps</h4><p>Ligado, os dados deixam de ficar só neste aparelho: vão cifrados para a sua conta. Ligue nos dois. Faça um backup antes.</p><ul class="order stack">${appRows(me)}</ul><h4>Resumo de Seu dia</h4><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
+          ${owner ? `${transferPanel(me)}<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><h4>Dados de dentro dos apps</h4><p>Ligado, os dados deixam de ficar só neste aparelho: vão cifrados para a sua conta. Ligue nos dois. Faça um backup antes.</p><ul class="order stack">${appRows(me)}</ul><h4>Resumo de Seu dia</h4><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
           <section><h3>Registro</h3><ul class="lines">${(log || []).map((r) => `<li><span>${esc(r.what)}</span><small>${esc(r.who)}, ${new Date(r.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`).join('')}</ul></section>` : ''}`;
       }
       let last = '';
@@ -64,8 +85,9 @@ export function accountScreen(kind) {
       async function load() {
         const me = acc.info(); if (!me || me.recovery) return draw();
         try { list = await acc.devices(); if (acc.info()?.role === 'dono') log = await acc.history(); } catch { /* mostra o que já tem */ }
-        draw();
+        await looks(); draw();
       }
+      let beats = 0;
       async function tick() {
         try {
           if (check && await acc.joinPoll()) { check = ''; pending = ''; ctx.toast('Aparelho conectado'); await acc.beat(); await load(); }
@@ -74,6 +96,12 @@ export function accountScreen(kind) {
             if (r.state === 'asked') { req = r; draw(); }
           }
         } catch (e) { if (e.code !== 'rede') { check = ''; inv = req = null; fail(e); } }
+        // Pacote grande vem direto: esta tela também atende o convite.
+        if (acc.info()?.role === 'dono' && !document.hidden && ++beats % 3 === 0) {
+          try { await direct.listen(); } catch { /* tenta no próximo ciclo */ }
+          if (beats % 6 === 0) await looks();
+          draw();
+        }
         if (alive) timer = setTimeout(tick, 2000);
       }
       box.addEventListener('submit', async (e) => {
@@ -87,7 +115,7 @@ export function accountScreen(kind) {
           document.activeElement?.blur(); last = ''; if (kindName === 'recover') await acc.sync(); await load();
         } catch (x) { ctx.toast(acc.why(x)); button.disabled = false; }
       });
-      box.addEventListener('change', async (e) => { const id = e.target.dataset.daysync, app = e.target.dataset.appsync; if (id) await acc.setDaySync(id, e.target.checked); else if (app) await acc.setAppSync(app, e.target.checked); });
+      box.addEventListener('change', async (e) => { if (e.target.matches('[data-target]')) { target = e.target.value; return; } const id = e.target.dataset.daysync, app = e.target.dataset.appsync; if (id) await acc.setDaySync(id, e.target.checked); else if (app) await acc.setAppSync(app, e.target.checked); });
       box.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-do]'); if (!b) return; const what = b.dataset.do, id = b.dataset.id;
         const copy = async (t) => { try { await navigator.clipboard.writeText(t); ctx.toast('Copiado'); } catch { ctx.toast('O navegador não permitiu copiar'); } };
@@ -101,6 +129,33 @@ export function accountScreen(kind) {
           else if (what === 'seen') { await acc.recoverySeen(); await load(); }
           else if (what === 'ring') { await acc.ring(id); ctx.toast('Vai tocar se o Den estiver aberto lá'); }
           else if (what === 'remove') { if (confirm !== id) confirm = id; else { confirm = ''; await acc.remove(id); await load(); } }
+          else if (what === 't-send') {
+            if (moving || !(await trusted())) return;
+            const to = target, name = (list || []).find((d) => d.deviceId === to)?.name || '';
+            report = ''; const step = (t) => { moving = t; draw(); };
+            try {
+              const r = await transfer.send(to, name, step);
+              report = `${r.big ? 'Pacote sendo enviado direto' : 'Enviado'} (${mb(r.size)}): ${r.names.join(', ')}. No destino, abra Aparelhos.`;
+            } catch (x) { report = x.message && !x.code ? x.message : acc.why(x); }
+            moving = '';
+          }
+          else if (what === 't-apply' || what === 't-undo') {
+            const key = what === 't-undo' ? 'undo' : id;
+            if (sure !== key) { sure = key; draw(); return; }
+            sure = '';
+            if (document.querySelector('iframe:not(#homemap iframe)')) { report = 'Feche as janelas dos apps abertos no Den e toque de novo.'; draw(); return; }
+            if (moving || !(await trusted())) return;
+            moving = what === 't-undo' ? 'Voltando como estava' : 'Aplicando'; report = ''; draw();
+            try {
+              if (what === 't-undo') { await transfer.undo(); report = 'Voltou como estava.'; }
+              else {
+                const r = await transfer.apply(packs.find((p) => p.key === id));
+                report = [r.done.length ? `Copiados: ${r.done.join(', ')}.` : '', r.synced.length ? `Juntados pela sincronização: ${r.synced.join(', ')}.` : '', r.skipped.length ? `Ficaram de fora: ${r.skipped.join(' ')} Resolva e transfira de novo.` : ''].filter(Boolean).join(' ');
+              }
+              await looks();
+            } catch (x) { report = x.message || 'Não foi possível aplicar.'; }
+            moving = '';
+          }
           else if (what === 'sync') { await acc.sync(); await load(); ctx.toast(acc.info()?.problem || 'Sincronizado'); }
           draw();
         } catch (x) { fail(x); }
