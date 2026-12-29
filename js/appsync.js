@@ -11,8 +11,11 @@ export const SYNC_APPS = {
     added: ['tracks', 'routes'],
     hint: 'Pistas e rotas levam o traçado dos seus caminhos (GPS), cifrado. Fotos, anexos, documentos, músicas, chefes, moedas e ajustes ficam em cada aparelho. Exclusão: apague nos dois.' },
   // O Ponto monta o pacote e faz a mesclagem (o livro de integridade é dele). Aqui só se transporta.
-  ponto: { name: 'Registro de Ponto', db: 'ponto-den', stores: ['caixa'], inbox: true, flag: 'azure-den.sync.ponto', hard: [], copyOnConflict: [],
+  ponto: { name: 'Registro de Ponto', db: 'ponto-den', stores: ['caixa'], inbox: true, me: 'ponto-aparelho', flag: 'azure-den.sync.ponto', hard: [], copyOnConflict: [],
     hint: 'Sem fotos, anexos e ajustes. O que chegar é confirmado dentro do Ponto. Exclusões não são repassadas.' },
+  // Mesmo esquema: o Registro monta a cópia do aparelho e faz a junção, porque os dias fechados têm códigos encadeados.
+  trabalhos: { name: 'Registro de Trabalhos', db: 'trabalhos-den', stores: ['caixa'], inbox: true, me: 'trabalhos-aparelho', flag: 'azure-den.sync.trabalhos', hard: [], copyOnConflict: [],
+    hint: 'Dados do trabalho passam a sair do aparelho, cifrados: confirme antes se a empresa permite. Fotos e arquivos não vão. Ligue também no Registro, em Ajustes, Aparelhos.' },
 };
 Object.assign(SYNC_APPS, {
   // Um registro por dia (chave: data). Mescla campo a campo: preenchimentos feitos em aparelhos diferentes se somam.
@@ -70,7 +73,7 @@ async function openApp(app) {
   db.onversionchange = () => db.close();
   if (!app.stores.every((s) => db.objectStoreNames.contains(s))) { db.close(); return null; }
   const write = (store, fn) => { const tx = db.transaction(store, 'readwrite'); fn(tx.objectStore(store)); return done(tx); };
-  if (app.inbox) return openBox(db, write);
+  if (app.inbox) return openBox(db, write, app.me);
   return {
     rows: async (s) => req(db.transaction(s).objectStore(s).getAll()),
     put: (s, v) => write(s, (os) => os.put(v)),
@@ -80,8 +83,8 @@ async function openApp(app) {
   };
 }
 /* Caixa de entrada e saída: cada aparelho publica o seu pacote e guarda o dos outros para o app revisar. */
-function openBox(db, write) {
-  const me = () => localStorage.getItem('ponto-aparelho');
+function openBox(db, write, key) {
+  const me = () => localStorage.getItem(key);
   return {
     rows: async () => { const out = await req(db.transaction('caixa').objectStore('caixa').get('saida')); return out && me() ? [{ id: me(), sha: out.sha, texto: out.texto }] : []; },
     put: async (s, v) => { if (v.id !== me()) await write(s, (os) => os.put({ id: `entrada:${v.id}`, sha: v.sha, texto: v.texto })); },
