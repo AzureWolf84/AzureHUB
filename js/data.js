@@ -261,6 +261,34 @@ export const BASE = [
   "wide": true
  },
  {
+  "id": "gh:Garagem-Familia-Delgado-Rocha-safe",
+  "slug": "garagem-safe",
+  "path": "Garagem-Familia-Delgado-Rocha/safe/",
+  "name": "Garagem · Safe Mode",
+  "short": "Safe Mode",
+  "category": "Família",
+  "about": "SAFE MODE: trajeto por regularidade, dentro do limite",
+  "use": [
+   "Versão segura da Garagem: pontua regularidade e direção suave, não o menor tempo.",
+   "Deixe o cronômetro aberto antes de sair: a largada e a parada são automáticas, sem tocar no celular.",
+   "Os dados são próprios: ela só lê os da Garagem principal, nunca grava neles."
+  ],
+  "version": "SAFE-4.55.0",
+  "updated": "2026-12-29T11:00:00Z",
+  "changelog": false,
+  "history": [
+   {
+    "title": "SAFE-4.55.0: limites do DER-SP, radares por sentido, relógio e virada de ano",
+    "date": "2026-12-29",
+    "notes": []
+   }
+  ],
+  "icon": "icons/apps/garagem-safe.webp",
+  "image": "shots/garagem-safe.webp",
+  "source": "GitHub",
+  "wide": true
+ },
+ {
   "id": "gh:Azure-Scanner",
   "slug": "scanner",
   "repo": "Azure-Scanner",

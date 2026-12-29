@@ -5,7 +5,7 @@ import { get, set } from './prefs.js';
 export const CATEGORIES = ['Trabalho', 'Família', 'Pessoal', 'Jogos'];
 export const SOURCES = ['GitHub', 'Claude', 'Lovable', 'ChatGPT', 'Gemini', 'Copilot', 'Outro'];
 export const MAX_FAVS = 24;
-const DEFAULT_FAVS = ['ponto', 'trabalhos', 'tarefas', 'prosperity', 'garagem', 'scanner', 'dobras', 'dcisps', 'gestacao'].map((s) => BASE.find((b) => b.slug === s).id);
+const DEFAULT_FAVS = ['ponto', 'trabalhos', 'tarefas', 'prosperity', 'garagem', 'garagem-safe', 'scanner', 'dobras', 'dcisps', 'gestacao'].map((s) => BASE.find((b) => b.slug === s).id);
 
 // Os apps do GitHub Pages ficam no mesmo endereço do Den; em outro lugar (prévia), só abrem em nova aba.
 const h = location.hostname;
@@ -61,8 +61,8 @@ export function merge(base, detected, mine, live, priv = []) {
     let s = it.slug || slugify(it.name), n = 2; const root = s;
     while (used.has(s)) s = `${root}-${n++}`;
     used.add(s); it.slug = s; it.short = it.short || it.name; it.category = it.category || 'Pessoal';
-    if (it.repo) it.url = `${SITE}/${it.repo}/`;
-    it.mode = !it.url ? 'note' : it.repo || isHosted(it.url) ? 'app' : 'link';
+    if (it.repo || it.path) it.url = `${SITE}/${it.path || `${it.repo}/`}`;
+    it.mode = !it.url ? 'note' : it.repo || it.path || isHosted(it.url) ? 'app' : 'link';
     it.mine = it.id.startsWith('meu:');
     out.push(it);
   };
