@@ -49,6 +49,18 @@ const READERS = {
     const first = lines[0]?.[0] || '';
     return { main: late || due ? [late && many(late, 'vencida', 'vencidas'), due && `${due} para hoje`].filter(Boolean).join(', ') : 'Nada para hoje', sub: late || due ? first : next ? `${many(next, 'tarefa', 'tarefas')} nos próximos dias` : 'Em dia', tone: late ? 'late' : due ? '' : 'done', lines, total: late + due + next };
   },
+  trabalhos(d, t) {
+    if (!isDate(d.dia) || gap(d.dia, t) > 7 || gap(d.dia, t) < 0) return old('o Registro de Trabalhos');
+    const same = d.dia === t, n = same ? num(d.n) : 0, p = obj(d.pend); let late = 0, due = 0;
+    for (const [k, v] of Object.entries(p)) { if (k === 'antes' || (isDate(k) && k < t)) late += num(v); else if (k === t) due += num(v); }
+    // Resumo de outro dia: o que ficou aberto naquele dia já está atrasado hoje.
+    const open = num(d.abertos) + (!same && d.sit === 'aberto' ? 1 : 0), unsent = num(d.semEnvio);
+    const state = !same ? '' : d.sit === 'aberto' ? 'Dia aberto' : d.sit === 'fechado' ? 'Dia fechado, falta enviar' : d.sit === 'enviado' ? 'Dia enviado' : d.sit === 'ausente' || d.sit === 'previsto' ? 'Ausência' : '';
+    const todo = [open && many(open, 'dia sem fechar', 'dias sem fechar'), late && many(late, 'pendência vencida', 'pendências vencidas'), due && `${due} para hoje`].filter(Boolean).join(', ');
+    const lines = [...(state ? [[state, many(n, 'atividade', 'atividades')]] : []), ...(open ? [[many(open, 'dia sem fechar', 'dias sem fechar'), 'Feche em Hoje']] : []), ...(unsent ? [[many(unsent, 'dia sem envio marcado', 'dias sem envio marcado'), 'Veja em E-mail']] : []),
+      ...list(d.lista).filter((x) => isDate(x[0])).map(([date, title]) => [text(title), `${date < t ? 'Venceu' : 'Vence'} ${when(date, t)}`])];
+    return { main: n ? `${many(n, 'atividade', 'atividades')} hoje` : state && d.sit !== 'aberto' ? state : 'Nenhuma atividade hoje', sub: [n && state, todo].filter(Boolean).join('. '), tone: open || late ? 'late' : same && d.sit === 'enviado' ? 'done' : '', lines };
+  },
   prosperity(d, t) {
     if (!isDate(d.dia) || gap(d.dia, t) > 20 || gap(d.dia, t) < 0) return old('o Prosperity');
     const n = obj(d.n), sum = { late: [0, 0], today: [0, 0], week: [0, 0] };
@@ -87,6 +99,7 @@ const READERS = {
 export const SOURCES = [
   { id: 'ponto', shows: 'Batidas de hoje, saída prevista e banco de horas' },
   { id: 'tarefas', shows: 'Tarefas vencidas, de hoje e dos próximos 7 dias' },
+  { id: 'trabalhos', shows: 'Atividades do dia, dia aberto ou sem envio e pendências vencidas' },
   { id: 'prosperity', shows: 'Contas vencidas e a vencer. Os valores ficam ocultos até você tocar' },
   { id: 'garagem', shows: 'Revisões, viagens e o tempo de cada corrida do dia' },
   { id: 'dobras', shows: 'Devocional do dia e quem já leu' },
