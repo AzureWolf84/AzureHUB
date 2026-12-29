@@ -273,10 +273,15 @@ export const BASE = [
    "Deixe o cronômetro aberto antes de sair: a largada e a parada são automáticas, sem tocar no celular.",
    "Os dados são próprios: ela só lê os da Garagem principal, nunca grava neles."
   ],
-  "version": "SAFE-4.55.0",
+  "version": "SAFE-4.56.0",
   "updated": "2026-12-29T11:00:00Z",
   "changelog": false,
   "history": [
+   {
+    "title": "SAFE-4.56.0: chefes anuais que acumulam; tempo da corrida mantido na viagem",
+    "date": "2026-12-29",
+    "notes": []
+   },
    {
     "title": "SAFE-4.55.0: limites do DER-SP, radares por sentido, relógio e virada de ano",
     "date": "2026-12-29",
