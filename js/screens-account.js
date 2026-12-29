@@ -28,7 +28,7 @@ export function accountScreen(kind) {
       const box = el.querySelector('[data-acc]');
       let alive = true, inv = null, req = null, list = null, log = null, check = '', timer = 0, confirm = '';
       const fail = (e) => { ctx.toast(acc.why(e)); draw(); };
-      let target = '', moving = '', report = '', packs = [], undo = null, sure = '';
+      let target = '', moving = '', report = '', packs = [], undo = null, sure = '', applied = false;
       const mb = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1).replace('.', ',')} MB`);
       const trusted = async () => !lock.enabled() || lock.verify();
       function transferPanel(me) {
@@ -37,9 +37,9 @@ export function accountScreen(kind) {
         const job = [...direct.jobs.values()].find((j) => j.out && transfer.isPack(j.name));
         const arrived = packs.map((p) => `<li class="device"><div><b>Chegou de ${esc(p.from)}</b><small>${mb(p.size)}, ${new Date(p.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></div><div class="row"><button type="button" class="btn small" data-do="t-apply" data-id="${esc(p.key)}">${sure === p.key ? 'Confirmar' : 'Aplicar neste aparelho'}</button></div></li>`).join('');
         return `<section><h3>Transferir tudo</h3><p>Leva os dados dos seus apps deste aparelho para outro. No destino, abra Aparelhos e toque em Aplicar. Até 25 MB, o pacote passa cifrado pelo servidor; acima disso, vai direto, com Aparelhos aberto nos dois.</p>
+          ${arrived ? `<p><b>Toque em Aplicar neste aparelho.</b> Os dados do Prosperity e do Três Dobras são trocados pelos que chegaram; Meus arquivos e Scanner se somam. Feche antes as janelas dos apps.</p><ul class="devices">${arrived}</ul>` : ''}
           ${others.length ? `<label class="field">Para<select data-target>${others.map((d) => `<option value="${esc(d.deviceId)}" ${d.deviceId === target ? 'selected' : ''}>${esc(d.name)}</option>`).join('')}</select></label><div class="row"><button type="button" class="btn" data-do="t-send" ${moving ? 'disabled' : ''}>Transferir tudo</button></div>` : '<p class="hint">Conecte o outro aparelho à conta para transferir.</p>'}
           ${moving ? `<p role="status">${esc(moving)}...</p>` : ''}${job ? `<p class="hint">Envio direto: ${esc(job.state)} ${Math.floor(job.done / job.size * 100)}%. ${esc(job.note)}</p>` : ''}${report ? `<p class="note" role="status">${esc(report)}</p>` : ''}
-          ${arrived ? `<p>Aplicar troca os dados do Prosperity e do Três Dobras pelos que chegaram. Meus arquivos e Scanner se somam. Feche antes as janelas dos apps.</p><ul class="devices">${arrived}</ul>` : ''}
           ${undo ? `<div class="row"><button type="button" class="btn alt" data-do="t-undo">${sure === 'undo' ? 'Confirmar: voltar como estava' : 'Desfazer última transferência'}</button></div>` : ''}</section>`;
       }
       async function looks() {
@@ -69,8 +69,10 @@ export function accountScreen(kind) {
         const rows = (list || []).map((d) => `<li class="device"><div><b>${esc(d.name)}${d.deviceId === me.deviceId ? ' (este)' : ''}</b><small>${[esc(d.kind), d.role === 'restrito' ? 'Restrito' : '', d.deviceId === me.deviceId ? '' : `Visto ${ago(d.lastSeen)}`, d.battery ? `Bateria ${esc(d.battery)}` : '', d.net ? `Rede ${esc(d.net)}` : ''].filter(Boolean).join('. ')}</small></div>
           <div class="row">${owner && d.deviceId !== me.deviceId ? `<button type="button" class="btn alt small" data-do="ring" data-id="${esc(d.deviceId)}">Tocar</button>` : ''}<button type="button" class="btn alt small" data-do="remove" data-id="${esc(d.deviceId)}">${confirm === d.deviceId ? 'Tocar de novo para confirmar' : d.deviceId === me.deviceId ? 'Sair da conta' : 'Remover'}</button></div></li>`).join('');
         const dayRows = days.granted().map((id) => { const i = bySlugOf(id); return i ? `<li><label class="check"><input type="checkbox" data-daysync="${id}" ${me.daySync.includes(id) ? 'checked' : ''}><span>${esc(i.name)}</span></label></li>` : ''; }).join('');
-        return `<section><h3>Aparelhos da conta</h3>${me.problem ? `<p class="note">${esc(me.problem)}</p>` : ''}<ul class="devices">${rows || '<li>Lendo</li>'}</ul>${owner ? invitePanel() : '<p class="hint">Aparelho restrito: abre os apps e não recebe dados da conta.</p>'}</section>
-          ${owner ? `${transferPanel(me)}<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><h4>Dados de dentro dos apps</h4><p>Ligado, os dados deixam de ficar só neste aparelho: vão cifrados para a sua conta. Ligue nos dois. Faça um backup antes.</p><ul class="order stack">${appRows(me)}</ul><h4>Resumo de Seu dia</h4><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
+        // Com pacote esperando (ou recém-aplicado), a transferência vem primeiro: antes ficava escondida lá embaixo.
+        const move = owner ? transferPanel(me) : '', first = packs.length > 0 || applied;
+        return `${first ? move : ''}<section><h3>Aparelhos da conta</h3>${me.problem ? `<p class="note">${esc(me.problem)}</p>` : ''}<ul class="devices">${rows || '<li>Lendo</li>'}</ul>${owner ? invitePanel() : '<p class="hint">Aparelho restrito: abre os apps e não recebe dados da conta.</p>'}</section>
+          ${owner ? `${first ? '' : move}<section><h3>Sincronização</h3><p>Seus projetos, fichas, pendências e favoritos vão cifrados. O resumo de um app só vai se você ligar aqui e no aparelho que vai mostrá-lo.</p><h4>Dados de dentro dos apps</h4><p>Ligado, os dados deixam de ficar só neste aparelho: vão cifrados para a sua conta. Ligue nos dois. Faça um backup antes.</p><ul class="order stack">${appRows(me)}</ul><h4>Resumo de Seu dia</h4><ul class="order">${dayRows || '<li>Autorize um app em Seu dia para poder sincronizar o resumo dele.</li>'}</ul><div class="row"><button type="button" class="btn alt" data-do="sync">Sincronizar agora</button></div>${me.syncedAt ? `<p class="hint">Última: ${ago(me.syncedAt)}</p>` : ''}</section>
           <section><h3>Registro</h3><ul class="lines">${(log || []).map((r) => `<li><span>${esc(r.what)}</span><small>${esc(r.who)}, ${new Date(r.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</small></li>`).join('')}</ul></section>` : ''}`;
       }
       let last = '';
@@ -145,7 +147,7 @@ export function accountScreen(kind) {
             sure = '';
             if (document.querySelector('iframe:not(#homemap iframe)')) { report = 'Feche as janelas dos apps abertos no Den e toque de novo.'; draw(); return; }
             if (moving || !(await trusted())) return;
-            moving = what === 't-undo' ? 'Voltando como estava' : 'Aplicando'; report = ''; draw();
+            moving = what === 't-undo' ? 'Voltando como estava' : 'Aplicando'; report = ''; applied = true; draw();
             try {
               if (what === 't-undo') { await transfer.undo(); report = 'Voltou como estava.'; }
               else {

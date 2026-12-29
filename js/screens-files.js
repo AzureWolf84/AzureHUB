@@ -30,7 +30,9 @@ async function takeShared() {
   return out.text || out.files.length ? out : null;
 }
 
-const shown = (name) => (isPack(name) ? 'Transferência do Den (aplique em Aparelhos)' : name);
+const shown = (name) => (isPack(name) ? 'Transferência do Den (não é um arquivo para baixar)' : name);
+// O pacote de "Transferir tudo" não se baixa: baixar o marcaria como recebido e ele sumiria antes de ser aplicado.
+const applyButton = '<button type="button" class="btn small" data-do="apply-go">Aplicar em Aparelhos</button>';
 const transfers = {
   wire(el, ctx) {
     const root = el.querySelector('[data-files]');
@@ -59,7 +61,7 @@ const transfers = {
 
     function draw() {
       const html = items.map((d) => `<li class="device">${thumb(d)}<div><b>${esc(d.kind === 'arquivo' ? shown(d.name) : d.text.slice(0, 600))}</b><small>${[d.mine ? 'Enviado daqui' : `De ${esc(d.fromName)}`, when(d.at), d.kind === 'arquivo' ? size(d.size) : '', d.mine && d.got.length ? 'Recebido' : ''].filter(Boolean).join('. ')}</small></div>
-        <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button><button type="button" class="btn alt small" data-do="keep" data-id="${d.id}">Guardar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
+        <div class="row">${d.kind === 'arquivo' ? (d.mine ? '' : isPack(d.name) ? applyButton : `<button type="button" class="btn small" data-do="save" data-id="${d.id}">Baixar</button><button type="button" class="btn alt small" data-do="keep" data-id="${d.id}">Guardar</button>`) : `<button type="button" class="btn alt small" data-do="copy" data-id="${d.id}">Copiar</button>${link(d.text) ? `<a class="btn alt small" href="${esc(link(d.text))}" target="_blank" rel="noopener noreferrer">Abrir</a>` : ''}`}<button type="button" class="btn alt small" data-do="del" data-id="${d.id}">${confirm === d.id ? 'Confirmar' : 'Apagar'}</button></div></li>`).join('') || '<li>Nada enviado ainda.</li>';
       if (html !== last) { last = html; $('[data-list]').innerHTML = html; }
     }
     async function load() {
@@ -111,7 +113,7 @@ const transfers = {
         const live = direct.jobs.get(k.id);
         if (live && live.state === 'recebendo') continue;
         rows.push(`<li class="device"><div><b>${esc(shown(k.name))}</b><small>De ${esc(k.peer)}. ${size(k.size)}. ${k.whole ? 'Recebido, guardado no Den' : `Incompleto, ${Math.floor((k.done / k.size) * 100)}%. Peça o envio de novo para continuar`}</small></div>
-          <div class="row">${k.whole ? button('j-save', k.id, 'Salvar', false) : ''}${k.whole ? button('j-keep', k.id, 'Guardar') : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
+          <div class="row">${k.whole && isPack(k.name) ? applyButton : ''}${k.whole && !isPack(k.name) ? button('j-save', k.id, 'Salvar', false) + button('j-keep', k.id, 'Guardar') : ''}${k.whole && kind(k) ? button('j-view', k.id, views.has(k.id) ? 'Ocultar' : 'Ver') : ''}${button('j-del', k.id, confirm === k.id ? 'Confirmar' : 'Apagar')}</div>${view(k)}</li>`);
       }
       const html = rows.join('');
       if (html !== lastJobs) { lastJobs = html; $('[data-jobs]').innerHTML = html; $('[data-direct]').hidden = !html; }
@@ -137,6 +139,7 @@ const transfers = {
     root.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-do]'); if (!b) return;
       const what = b.dataset.do, d = items.find((x) => x.id === b.dataset.id), to = $('[data-to]').value;
+      if (what === 'apply-go') { location.hash = 'aparelhos'; return; }
       b.disabled = true;
       try {
         if (what === 'text') {
