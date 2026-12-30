@@ -273,12 +273,17 @@ export const BASE = [
    "Deixe o cronômetro aberto antes de sair: a largada e a parada são automáticas, sem tocar no celular.",
    "Os dados são próprios: ela só lê os da Garagem principal, nunca grava neles."
   ],
-  "version": "SAFE-4.58.0",
-  "updated": "2026-12-29T18:00:00Z",
+  "version": "SAFE-4.58.1",
+  "updated": "2026-12-30T12:00:00Z",
   "changelog": false,
   "history": [
    {
-    "title": "SAFE-4.58.0: menos aquecimento do celular, com as animações mantidas",
+    "title": "SAFE-4.58.1: efeitos dos carros no ritmo normal",
+    "date": "2026-12-30",
+    "notes": []
+   },
+   {
+    "title": "SAFE-4.58.0: menos aquecimento do celular",
     "date": "2026-12-29",
     "notes": []
    },
