@@ -421,7 +421,7 @@ export const BASE = [
  {
   "id": "gh:DCGenerator",
   "slug": "dcisps",
-  "repo": "Gerador-de-DC",
+  "repo": "GeradorDC",
   "name": "DC ISPS",
   "short": "DC ISPS",
   "category": "Trabalho",
