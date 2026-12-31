@@ -273,10 +273,15 @@ export const BASE = [
    "Deixe o cronômetro aberto antes de sair: a largada e a parada são automáticas, sem tocar no celular.",
    "Os dados são próprios: ela só lê os da Garagem principal, nunca grava neles."
   ],
-  "version": "SAFE-4.58.1",
-  "updated": "2026-12-30T12:00:00Z",
+  "version": "SAFE-4.62.0",
+  "updated": "2026-12-31T12:00:00Z",
   "changelog": false,
   "history": [
+   {
+    "title": "SAFE-4.62.0: loja de enfeites com prévia, replay completo, horizontal e ligação mais alta",
+    "date": "2026-12-31",
+    "notes": []
+   },
    {
     "title": "SAFE-4.58.1: efeitos dos carros no ritmo normal",
     "date": "2026-12-30",
